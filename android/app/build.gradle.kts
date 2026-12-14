@@ -11,8 +11,8 @@ android {
         applicationId = "com.leobillan.actionvisionlidar"
         minSdk = 29
         targetSdk = 34
-        versionCode = 120
-        versionName = "1.2.0"
+        versionCode = 240
+        versionName = "2.4.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

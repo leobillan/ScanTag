@@ -51,8 +51,8 @@ struct ScanTagApp: App {
 
 final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @Published var stage: ScanStage = .home
-    @Published var statusText = "✦ ScanTag v1.2.0 • Ready"
-    @Published var updateBannerText = "✦ ScanTag v1.2.0 • Checking updates..."
+    @Published var statusText = "✦ ScanTag v2.4.0 • Ready"
+    @Published var updateBannerText = "✦ ScanTag v2.4.0 • Checking updates..."
     @Published var updateURL: URL?
     @Published var pointCount = 0
     @Published var tags: [CloudPriceTag] = []
@@ -147,11 +147,11 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             }
             let html = (json["html_url"] as? String).flatMap(URL.init(string:))
             DispatchQueue.main.async {
-                if tag != "v1.2.0" && !tag.isEmpty {
+                if tag != "v2.4.0" && !tag.isEmpty {
                     self.updateBannerText = "✦ Update available: \(tag) — Tap to get"
                     self.updateURL = html
                 } else {
-                    self.updateBannerText = "✦ Up to date (ScanTag v1.2.0)"
+                    self.updateBannerText = "✦ Up to date (ScanTag v2.4.0)"
                 }
             }
         }.resume()

@@ -100,6 +100,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("scantag", MODE_PRIVATE)
+        val skinOverride = prefs.getString("ui_skin", "AUTO") ?: "AUTO"
+        val activeSkin = ThemeAdapter.detectSkin(this, skinOverride)
+        ThemeAdapter.applyBeforeSetContentView(this, activeSkin)
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val lp = window.attributes
             lp.preferredDisplayModeId = 0
@@ -107,6 +112,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             window.attributes = lp
         }
         setContentView(R.layout.activity_main)
+        ThemeAdapter.styleRootAndCards(this, activeSkin, findViewById(R.id.tvSubtitle))
 
         cameraPreview = findViewById(R.id.cameraPreview)
         cameraPreview.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -669,6 +675,18 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             "CHF" -> currRg.check(rbChf.id)
             else -> currRg.check(rbEur.id)
         }
+        val skinRg = RadioGroup(this)
+        val rbAuto = RadioButton(this).apply { text = "Auto (Pixel / HyperOS / One UI)"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        val rbOneUi = RadioButton(this).apply { text = "Samsung One UI"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        val rbPixel = RadioButton(this).apply { text = "Google Pixel Material You"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        val rbHyper = RadioButton(this).apply { text = "Xiaomi HyperOS Liquid Glass"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        skinRg.addView(rbAuto); skinRg.addView(rbOneUi); skinRg.addView(rbPixel); skinRg.addView(rbHyper)
+        when (prefs.getString("ui_skin", "AUTO")) {
+            "SAMSUNG_ONE_UI" -> skinRg.check(rbOneUi.id)
+            "PIXEL_MATERIAL_YOU" -> skinRg.check(rbPixel.id)
+            "HYPEROS_LIQUID_GLASS" -> skinRg.check(rbHyper.id)
+            else -> skinRg.check(rbAuto.id)
+        }
         val keyInput = EditText(this).apply {
             hint = "Paste Cloud AI API key"
             setText(prefs.getString("api_key", ""))
@@ -690,8 +708,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     rbChf.id -> "CHF"
                     else -> "EUR"
                 }
+                val skinVal = when (skinRg.checkedRadioButtonId) {
+                    rbOneUi.id -> "SAMSUNG_ONE_UI"
+                    rbPixel.id -> "PIXEL_MATERIAL_YOU"
+                    rbHyper.id -> "HYPEROS_LIQUID_GLASS"
+                    else -> "AUTO"
+                }
                 CloudAiAnalyzer.activeCurrency = curr
-                prefs.edit().putString("provider", prov).putString("currency", curr).putString("api_key", keyInput.text.toString().trim()).apply()
+                prefs.edit().putString("provider", prov).putString("currency", curr).putString("ui_skin", skinVal).putString("api_key", keyInput.text.toString().trim()).apply()
+                ThemeAdapter.styleRootAndCards(this@MainActivity, ThemeAdapter.detectSkin(this@MainActivity, skinVal), findViewById(R.id.tvSubtitle))
                 dialog.dismiss()
                 Toast.makeText(this@MainActivity, "Cloud AI saved ($prov)", Toast.LENGTH_SHORT).show()
             }
@@ -708,7 +733,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             text = "Export .PLY to Downloads"
             setOnClickListener { exportPlyToDownloads(); dialog.dismiss() }
         }
-        root.addView(title); root.addView(currRg); root.addView(rg); root.addView(keyInput); root.addView(btnSave); root.addView(btnClearScan); root.addView(btnExportPly)
+        root.addView(title); root.addView(currRg); root.addView(skinRg); root.addView(rg); root.addView(keyInput); root.addView(btnSave); root.addView(btnClearScan); root.addView(btnExportPly)
         dialog.setContentView(root)
         dialog.show()
     }
@@ -726,7 +751,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 val json = JSONObject(body)
                 val latestTag = json.optString("tag_name", "v4.0.0")
                 val htmlUrl = json.optString("html_url", "https://github.com/leobillan/ScanTag/releases")
-                val isNewer = latestTag != "v1.2.0" && latestTag.isNotEmpty()
+                val isNewer = latestTag != "v2.4.0" && latestTag.isNotEmpty()
                 runOnUiThread {
                     if (isNewer) {
                         tvUpdateBanner.text = "✦ Update available: $latestTag — Tap to download"
@@ -735,12 +760,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(htmlUrl)))
                         }
                     } else {
-                        tvUpdateBanner.text = "✦ Up to date (ScanTag v1.2.0 • Galaxy S25)"
+                        tvUpdateBanner.text = "✦ Up to date (ScanTag v2.4.0 • Adaptive OS)"
                     }
                 }
             } catch (_: Throwable) {
                 runOnUiThread {
-                    tvUpdateBanner.text = "✦ ScanTag v1.2.0 • Galaxy S25 One UI"
+                    tvUpdateBanner.text = "✦ ScanTag v2.4.0 • Pixel / HyperOS / One UI"
                 }
             }
         }
