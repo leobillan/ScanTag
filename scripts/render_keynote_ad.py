@@ -7,21 +7,20 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1080, 1920
 FPS = 60
-DUR = 30
+DUR = 45
 TOTAL_FRAMES = FPS * DUR
 
 OUT_MP4 = "/Users/leo/.gemini/antigravity/scratch/ScanTag/dist/ScanTag_Keynote_Ad_9x16.mp4"
 DESKTOP_MP4 = os.path.expanduser("~/Desktop/ScanTag_Keynote_Ad_9x16.mp4")
-WAV_PATH = "/Users/leo/.gemini/antigravity/scratch/ScanTag/dist/ad_audio_fr.wav"
+WAV_PATH = "/Users/leo/.gemini/antigravity/scratch/ScanTag/dist/keynote_music.wav"
 LOGO_PATH = "/Users/leo/.gemini/antigravity/scratch/ScanTag/docs/assets/logo.png"
 
 def load_font(size, bold=False):
-    candidates = [
+    for p in [
         "/System/Library/Fonts/SFNS.ttf",
         "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
-    ]
-    for p in candidates:
+    ]:
         if os.path.exists(p):
             try:
                 return ImageFont.truetype(p, size)
@@ -29,174 +28,210 @@ def load_font(size, bold=False):
                 pass
     return ImageFont.load_default()
 
-F_TITLE = load_font(74, bold=True)
-F_SUB = load_font(42, bold=False)
-F_PILL = load_font(34, bold=True)
-F_SMALL = load_font(28, bold=False)
+F_HERO = load_font(68, bold=True)
+F_SUB = load_font(38, bold=False)
+F_UI_BIG = load_font(44, bold=True)
+F_UI = load_font(30, bold=True)
+F_UI_SM = load_font(23, bold=False)
 
 logo_img = Image.open(LOGO_PATH).convert("RGBA").resize((240, 240), Image.Resampling.LANCZOS)
+logo_sm = logo_img.resize((88, 88), Image.Resampling.LANCZOS)
 
-def synth_voice_clip(text, start_sec, total_buf, sr=44100):
-    tmp_aiff = "/tmp/scantag_vo.aiff"
-    tmp_wav = "/tmp/scantag_vo.wav"
-    subprocess.run(["say", "-v", "Amélie", "-r", "185", "-o", tmp_aiff, text], check=True)
-    subprocess.run(["ffmpeg", "-y", "-i", tmp_aiff, "-ar", str(sr), "-ac", "1", "-acodec", "pcm_s16le", tmp_wav],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-    with wave.open(tmp_wav, "rb") as wf:
-        raw = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
-    idx = int(start_sec * sr)
-    end = min(len(total_buf), idx + len(raw))
-    if end > idx:
-        total_buf[idx:end] += raw[:end - idx] * 0.92
-
-def synth_audio():
+def synth_keynote_soundtrack():
     sr = 44100
     t = np.linspace(0, DUR, sr * DUR, endpoint=False)
     audio = np.zeros_like(t, dtype=np.float32)
 
-    # Ambient SFX bed (kept subtle under French voiceover)
-    m1 = (t >= 0) & (t < 7)
-    audio[m1] += 0.08 * np.sin(2 * np.pi * (110 + 35 * np.sin(2 * np.pi * 0.4 * t[m1])) * t[m1]) * np.sin(np.pi * t[m1] / 7.0)
-    click_t = t - 6.5
-    mc = (click_t >= 0) & (click_t < 0.18)
-    audio[mc] += 0.25 * np.sin(2 * np.pi * 1950 * click_t[mc]) * np.exp(-click_t[mc] * 28)
+    # Warm Apple/Samsung Keynote chord progression (Cm9 -> Abmaj7 -> Ebmaj7 -> Bb)
+    chords = [
+        (130.81, 196.00, 233.08, 293.66),  # Cm9
+        (103.83, 155.56, 196.00, 246.94),  # Abmaj7
+        (155.56, 233.08, 293.66, 349.23),  # Ebmaj7
+        (116.54, 174.61, 220.00, 293.66),  # Bbmaj7
+    ]
+    bar_len = 5.625  # 8 bars in 45s
+    for i in range(8):
+        s_t = i * bar_len
+        e_t = (i + 1) * bar_len
+        m = (t >= s_t) & (t < e_t)
+        lt = t[m] - s_t
+        env = np.minimum(1.0, lt / 0.45) * np.minimum(1.0, (bar_len - lt) / 0.35)
+        freqs = chords[i % 4]
+        pad = sum(np.sin(2 * np.pi * f * lt) for f in freqs) / 4.0
+        sub = 0.45 * np.sin(2 * np.pi * (freqs[0] * 0.5) * lt)
+        audio[m] += (0.24 * pad + 0.16 * sub) * env
 
-    pop_t = t - 10.2
-    mp = (pop_t >= 0) & (pop_t < 0.25)
-    audio[mp] += 0.25 * np.sin(2 * np.pi * (520 + 680 * pop_t[mp]) * pop_t[mp]) * np.exp(-pop_t[mp] * 18)
+    # Subtle crisp pulse ticks every 0.75s
+    for beat in np.arange(0.75, DUR - 1.0, 0.75):
+        mb = (t >= beat) & (t < beat + 0.08)
+        bt = t[mb] - beat
+        audio[mb] += 0.10 * np.sin(2 * np.pi * 880 * bt) * np.exp(-bt * 55)
 
-    m3 = (t >= 15) & (t < 23)
-    env3 = np.sin(np.pi * (t[m3] - 15) / 8.0)
-    audio[m3] += 0.14 * np.sin(2 * np.pi * 65 * t[m3]) * env3 + 0.06 * np.sin(2 * np.pi * 130 * t[m3]) * env3
+    # Clean final Keynote shimmer chime at 38s
+    mf = (t >= 38.0) & (t <= DUR)
+    dt = t[mf] - 38.0
+    envf = np.exp(-dt * 0.42) * np.minimum(1.0, dt * 10.0)
+    audio[mf] += envf * (0.14 * np.sin(2 * np.pi * 523.25 * dt) + 0.10 * np.sin(2 * np.pi * 783.99 * dt))
 
-    m4 = (t >= 23.2) & (t <= 30)
-    dt4 = t[m4] - 23.2
-    env4 = np.exp(-dt4 * 0.48) * np.minimum(1.0, dt4 * 8.0)
-    audio[m4] += env4 * (0.10 * np.sin(2 * np.pi * 523.25 * dt4) + 0.08 * np.sin(2 * np.pi * 659.25 * dt4) + 0.06 * np.sin(2 * np.pi * 783.99 * dt4))
-
-    # French voiceover per scene
-    synth_voice_clip("Scannez votre pièce en trois D avec ScanTag, en temps réel.", 0.5, audio, sr)
-    synth_voice_clip("Touchez un objet pour voir son prix et son mode d'emploi instantanément.", 7.4, audio, sr)
-    synth_voice_clip("Naviguez dans votre salon et profitez de Bloom TV avec de vrais reflets.", 15.3, audio, sr)
-    synth_voice_clip("ScanTag. Open source sur GitHub. Optimisé LiDAR et Android.", 23.4, audio, sr)
-
-    audio = np.clip(audio, -0.95, 0.95)
+    audio = np.clip(audio, -0.92, 0.92)
     pcm = (audio * 32767).astype(np.int16)
     with wave.open(WAV_PATH, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr)
         wf.writeframes(pcm.tobytes())
 
-def draw_glass_card(base, box, radius=44, fill=(24, 28, 42, 185), border=(255, 255, 255, 75)):
-    d = ImageDraw.Draw(base, "RGBA")
-    d.rounded_rectangle(box, radius=radius, fill=fill, outline=border, width=3)
+def find_persp_coeffs(src_pts, dst_pts):
+    matrix = []
+    for p1, p2 in zip(dst_pts, src_pts):
+        matrix.append([p1[0], p1[1], 1, 0, 0, 0, -p2[0]*p1[0], -p2[0]*p1[1]])
+        matrix.append([0, 0, 0, p1[0], p1[1], 1, -p2[1]*p1[0], -p2[1]*p1[1]])
+    A = np.matrix(matrix, dtype=float)
+    B = np.array(src_pts).reshape(8)
+    res = np.dot(np.linalg.inv(A.T * A) * A.T, B)
+    return np.array(res).reshape(8)
+
+def render_phone_screen(sec):
+    pw, ph = 540, 1140
+    scr = Image.new("RGBA", (pw, ph), (0, 0, 0, 255))
+    d = ImageDraw.Draw(scr, "RGBA")
+
+    # Titanium outer bezel
+    d.rounded_rectangle((0, 0, pw - 1, ph - 1), radius=74, fill=(14, 16, 22, 255), outline=(140, 150, 170, 255), width=10)
+    d.rounded_rectangle((16, 16, pw - 17, ph - 17), radius=60, fill=(6, 8, 13, 255))
+
+    if sec < 9.0:
+        # Act 1: Real ScanTag Home Menu
+        scr.paste(logo_sm, ((pw - 88)//2, 72), logo_sm)
+        d.text((168, 176), "ScanTag", font=F_UI_BIG, fill=(250, 252, 255, 255))
+        d.text((92, 232), "Adaptive One UI • Material You • iOS", font=F_UI_SM, fill=(140, 150, 170, 255))
+        d.rounded_rectangle((36, 286, pw - 36, 350), radius=32, fill=(23, 25, 34, 255), outline=(0, 198, 255, 130), width=2)
+        d.text((62, 304), "✦ ScanTag v2.5.0 • Up to date", font=F_UI_SM, fill=(0, 210, 255, 255))
+        d.rounded_rectangle((36, 376, pw - 36, 620), radius=40, fill=(23, 23, 26, 255))
+        d.text((62, 405), "Full 3D room scan", font=F_UI, fill=(255, 255, 255, 255))
+        d.text((62, 448), "Capture particles & navigate 3D", font=F_UI_SM, fill=(150, 155, 170, 255))
+        d.rounded_rectangle((62, 515, pw - 62, 588), radius=36, fill=(3, 129, 254, 255))
+        d.text((125, 534), "✦ Start 3D room scan", font=F_UI, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((36, 646, pw - 36, 910), radius=40, fill=(23, 23, 26, 255))
+        d.text((62, 675), "Object mode & Bloom TV", font=F_UI, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((62, 735, pw - 62, 802), radius=34, fill=(36, 36, 44, 255))
+        d.text((110, 752), "Object mode (halo & prices)", font=F_UI_SM, fill=(230, 235, 245, 255))
+        d.rounded_rectangle((62, 820, pw - 62, 886), radius=34, fill=(36, 36, 44, 255))
+        d.text((125, 836), "✦ Bloom TV AR (Point at TV)", font=F_UI_SM, fill=(0, 210, 255, 255))
+
+    elif sec < 18.0:
+        # Act 2: 3D Particle Room Scan in action
+        d.rounded_rectangle((32, 84, pw - 32, 860), radius=40, fill=(10, 16, 28, 255), outline=(0, 198, 255, 120), width=2)
+        for i in range(180):
+            ang = sec * 0.9 + i * 0.35
+            px = int(pw * 0.5 + math.cos(ang) * (40 + (i % 150)))
+            py = int(460 + math.sin(ang * 0.7) * (80 + (i % 240)))
+            d.ellipse((px-3, py-3, px+3, py+3), fill=(0, 210, 255, 210))
+        ly = int(120 + ((sec * 240) % 700))
+        d.line((40, ly, pw - 40, ly), fill=(0, 235, 255, 230), width=5)
+        d.rounded_rectangle((52, 108, 300, 162), radius=27, fill=(20, 24, 34, 220))
+        d.text((74, 122), f"3D Scan • {int(((sec-9)/9)*100)}%", font=F_UI_SM, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((42, 920, pw - 42, 1005), radius=42, fill=(3, 129, 254, 255))
+        d.text((118, 945), "✦ Finish & process 3D", font=F_UI, fill=(255, 255, 255, 255))
+
+    elif sec < 27.0:
+        # Act 3: Object Mode + ColorOS Luminous Halo + Price Glare
+        d.rounded_rectangle((32, 84, pw - 32, 880), radius=40, fill=(16, 20, 30, 255))
+        pulse = int(10 * math.sin(sec * 4.5))
+        d.rounded_rectangle((90 - pulse, 270 - pulse, 450 + pulse, 640 + pulse), radius=36, outline=(0, 229, 255, 210), width=7)
+        d.rounded_rectangle((110, 290, 430, 620), radius=28, fill=(26, 32, 46, 255), outline=(100, 180, 255, 180), width=3)
+        d.text((165, 435), "Bambu Lab P2S", font=F_UI, fill=(220, 230, 245, 255))
+        d.rounded_rectangle((84, 195, 456, 260), radius=32, fill=(18, 28, 48, 245), outline=(0, 210, 255, 255), width=3)
+        d.text((112, 212), "Bambu Lab P2S • €799", font=F_UI, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((42, 920, pw - 42, 1005), radius=42, fill=(23, 25, 34, 255), outline=(0, 198, 255, 160), width=2)
+        d.text((110, 945), "Open-Source AI • 0 API Key", font=F_UI_SM, fill=(0, 210, 255, 255))
+
+    else:
+        # Act 4: Bloom TV AR tracking a real TV
+        d.rounded_rectangle((32, 84, pw - 32, 880), radius=40, fill=(12, 14, 22, 255))
+        rc = int(120 + 110 * math.sin(sec * 2.0))
+        gc = int(140 + 100 * math.sin(sec * 2.5 + 1.8))
+        bc = int(210 + 45 * math.cos(sec * 1.4))
+        d.ellipse((45, 240, pw - 45, 680), fill=(rc, gc, bc, 85))
+        d.rounded_rectangle((70, 280, pw - 70, 600), radius=24, fill=(20, 40, 80, 255), outline=(rc, gc, bc, 255), width=6)
+        wx = int(100 + 180 * (0.5 + 0.5 * math.sin(sec * 2.4)))
+        d.ellipse((wx, 320, wx + 160, 520), fill=(rc, gc, bc, 210))
+        d.text((140, 540), "✦ Bloom TV AR • Tracked", font=F_UI_SM, fill=(255, 255, 255, 255))
+        d.rounded_rectangle((42, 920, pw - 42, 1005), radius=42, fill=(3, 129, 254, 255))
+        d.text((140, 945), "Bloom TV AR Active", font=F_UI, fill=(255, 255, 255, 255))
+
+    return scr
 
 def render():
-    synth_audio()
+    synth_keynote_soundtrack()
     cmd = [
         "ffmpeg", "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo",
         "-s", f"{W}x{H}", "-pix_fmt", "rgb24", "-r", str(FPS),
-        "-i", "-",
-        "-i", WAV_PATH,
+        "-i", "-", "-i", WAV_PATH,
         "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-shortest",
-        OUT_MP4
+        "-c:a", "aac", "-b:a", "192k", "-shortest", OUT_MP4
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
-    rng = np.random.default_rng(42)
-    pts_x = rng.uniform(-2.4, 2.4, 1800)
-    pts_y = rng.uniform(-1.3, 1.3, 1800)
-    pts_z = rng.uniform(1.2, 4.8, 1800)
+    titles = [
+        (0, 9, "ScanTag", "Native UI for every device"),
+        (9, 18, "3D Room Scan", "High-definition particle mapping"),
+        (18, 27, "Instant Price Halo", "Zero API key • Open-Source AI"),
+        (27, 37, "Bloom TV AR", "Track your TV & cast live bloom"),
+    ]
 
     for f in range(TOTAL_FRAMES):
         sec = f / FPS
-        img = Image.new("RGBA", (W, H), (7, 9, 15, 255))
-        draw = ImageDraw.Draw(img, "RGBA")
+        bg = Image.new("RGBA", (W, H), (6, 8, 14, 255))
+        draw = ImageDraw.Draw(bg, "RGBA")
+        draw.ellipse((-180, -120, 920, 980), fill=(15, 42, 92, 65))
+        draw.ellipse((240, 980, 1280, 2040), fill=(10, 72, 118, 60))
 
-        draw.ellipse((-200, -150, 900, 950), fill=(18, 45, 95, 70))
-        draw.ellipse((250, 950, 1300, 2000), fill=(12, 75, 110, 65))
+        if sec < 37.0:
+            # 3D perspective rotation of real ScanTag phone UI
+            scr = render_phone_screen(sec)
+            sw, sh = scr.size
+            yaw = 0.28 * math.sin(sec * 0.55)
+            dx = int(65 * yaw)
+            dy = int(38 * math.sin(sec * 0.7))
+            cx, cy = W // 2, int(H * 0.56)
+            hw, hh = int(sw * 0.54), int(sh * 0.54)
 
-        if sec < 7.0:
-            p = sec / 7.0
-            phone_y = int(260 + 18 * math.sin(sec * 1.4))
-            draw.rounded_rectangle((170, phone_y, 910, phone_y + 1360), radius=96, fill=(20, 24, 34, 255), outline=(145, 155, 175, 220), width=12)
-            draw.rounded_rectangle((196, phone_y + 26, 884, phone_y + 1334), radius=76, fill=(10, 14, 24, 255))
-            for gx in range(230, 860, 70):
-                draw.line((gx, phone_y + 220, gx, phone_y + 1120), fill=(0, 198, 255, 45), width=2)
-            for gy in range(phone_y + 240, phone_y + 1120, 70):
-                draw.line((220, gy, 860, gy), fill=(0, 198, 255, 45), width=2)
-            ly = int(phone_y + 240 + ((sec * 260) % 860))
-            draw.rectangle((200, ly - 14, 880, ly + 14), fill=(0, 210, 255, 130))
-            draw.line((200, ly, 880, ly), fill=(180, 250, 255, 255), width=4)
-            draw_glass_card(img, (240, phone_y + 70, 840, phone_y + 165), radius=46)
-            draw.text((285, phone_y + 96), f"ScanTag • {int(p*100)}% 3D", font=F_PILL, fill=(240, 250, 255, 255))
-            draw_glass_card(img, (240, phone_y + 1170, 840, phone_y + 1280), radius=52, fill=(3, 129, 254, 190))
-            draw.text((345, phone_y + 1205), "Scan 3D en cours...", font=F_PILL, fill=(255, 255, 255, 255))
+            dst_pts = [
+                (cx - hw + dx, cy - hh + dy),
+                (cx + hw - dx, cy - hh - dy),
+                (cx + hw + dx, cy + hh + dy),
+                (cx - hw - dx, cy + hh - dy),
+            ]
+            src_pts = [(0, 0), (sw, 0), (sw, sh), (0, sh)]
+            coeffs = find_persp_coeffs(src_pts, dst_pts)
+            warped = scr.transform((W, H), Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
+            bg.alpha_composite(warped)
 
-        elif sec < 15.0:
-            draw_glass_card(img, (260, 650, 820, 1320), radius=52, fill=(32, 36, 48, 240), border=(110, 120, 145, 180))
-            draw.rounded_rectangle((360, 740, 720, 960), radius=28, fill=(18, 20, 28, 255))
-            draw.ellipse((460, 1020, 620, 1180), fill=(15, 17, 22, 255), outline=(180, 190, 210, 180), width=4)
-            pulse = 12 + int(8 * math.sin(sec * 5.0))
-            draw.rounded_rectangle((244 - pulse//2, 634 - pulse//2, 836 + pulse//2, 1336 + pulse//2), radius=60, outline=(0, 229, 255, 180), width=8)
-            draw_glass_card(img, (200, 470, 880, 580), radius=54, fill=(20, 34, 58, 220), border=(0, 210, 255, 210))
-            draw.text((240, 504), "Espresso Pro • €549  |  Mode d'emploi", font=F_PILL, fill=(255, 255, 255, 255))
-            if sec > 10.2:
-                sheet_y = int(max(1380, 1840 - (sec - 10.2) * 900))
-                if sheet_y < 1820:
-                    draw_glass_card(img, (90, sheet_y, 990, 1860), radius=52, fill=(22, 26, 36, 245), border=(0, 198, 255, 160))
-                    draw.text((150, sheet_y + 48), "Mode d'emploi — Espresso Pro", font=F_PILL, fill=(0, 210, 255, 255))
-                    draw.text((150, sheet_y + 115), "1. Remplir le réservoir d'eau filtrée (1.8L)", font=F_SMALL, fill=(225, 232, 245, 255))
-                    draw.text((150, sheet_y + 165), "2. Préchauffage 25s • Extraction 9 bars", font=F_SMALL, fill=(225, 232, 245, 255))
-
-        elif sec < 23.0:
-            # SCENE 3: Drone flyover + Bloom TV playing dynamic colorful content + floor bloom
-            ang = (sec - 15.0) * 0.42
-            ca, sa = math.cos(ang), math.sin(ang)
-            rx = pts_x * ca - (pts_z - 3.0) * sa
-            rz = pts_x * sa + (pts_z - 3.0) * ca + 3.2
-            for i in range(len(rx)):
-                z = max(0.5, rz[i])
-                sx = int(W * 0.5 + (rx[i] / z) * 520)
-                sy = int(H * 0.52 + (pts_y[i] / z) * 520)
-                if 0 <= sx < W and 0 <= sy < H:
-                    c = int(min(255, max(70, 255 - z * 35)))
-                    draw.ellipse((sx - 3, sy - 3, sx + 3, sy + 3), fill=(30, c, 255, 220))
-
-            # Bloom TV screen with dynamic moving cinema bars & color bloom
-            r_col = int(120 + 110 * math.sin(sec * 1.9))
-            g_col = int(140 + 100 * math.sin(sec * 2.3 + 2.0))
-            b_col = int(200 + 55 * math.cos(sec * 1.5))
-            draw.ellipse((110, 560, 970, 1280), fill=(r_col, g_col, b_col, 55))
-            draw.rounded_rectangle((180, 610, 900, 1020), radius=28, fill=(14, 18, 28, 255), outline=(r_col, g_col, b_col, 255), width=8)
-            # Moving visual content inside Bloom TV
-            wave_x = int(220 + 340 * (0.5 + 0.5 * math.sin(sec * 2.1)))
-            draw.ellipse((wave_x, 660, wave_x + 260, 940), fill=(r_col, g_col, b_col, 195))
-            draw.text((235, 955), "Bloom TV • Live Content Cast", font=F_SMALL, fill=(240, 248, 255, 230))
-            draw_glass_card(img, (200, 140, 880, 230), radius=45)
-            draw.text((265, 166), "Navigation 3D • Bloom TV", font=F_PILL, fill=(255, 255, 255, 255))
-
+            for s0, s1, t_main, t_sub in titles:
+                if s0 <= sec < s1:
+                    wm = draw.textlength(t_main, font=F_HERO)
+                    ws = draw.textlength(t_sub, font=F_SUB)
+                    draw.text(((W - wm) / 2, 145), t_main, font=F_HERO, fill=(250, 252, 255, 255))
+                    draw.text(((W - ws) / 2, 232), t_sub, font=F_SUB, fill=(0, 198, 255, 255))
+                    break
         else:
-            p = min(1.0, (sec - 23.0) / 1.2)
-            lx = (W - 240) // 2
-            img.paste(logo_img, (lx, 620), logo_img)
-            t1 = "ScanTag — Open Source sur GitHub."
-            t2 = "Optimisé LiDAR & Android."
+            # Finale (37-45s)
+            p = min(1.0, (sec - 37.0) / 1.2)
+            bg.paste(logo_img, ((W - 240) // 2, 620), logo_img)
+            t1 = "ScanTag — Open Source sur GitHub"
+            t2 = "One UI • Material You • HyperOS • iOS"
             w1 = draw.textlength(t1, font=F_SUB)
-            w2 = draw.textlength(t2, font=F_PILL)
-            alpha = int(255 * p)
-            draw.text(((W - w1) / 2, 920), t1, font=F_SUB, fill=(250, 252, 255, alpha))
-            draw.text(((W - w2) / 2, 995), t2, font=F_PILL, fill=(0, 198, 255, alpha))
+            w2 = draw.textlength(t2, font=F_UI)
+            a = int(255 * p)
+            draw.text(((W - w1) / 2, 920), t1, font=F_SUB, fill=(250, 252, 255, a))
+            draw.text(((W - w2) / 2, 988), t2, font=F_UI, fill=(0, 198, 255, a))
 
-        proc.stdin.write(img.convert("RGB").tobytes())
+        proc.stdin.write(bg.convert("RGB").tobytes())
 
     proc.stdin.close()
     proc.wait()
     subprocess.run(["cp", OUT_MP4, DESKTOP_MP4], check=True)
-    print("Rendered French VO + Bloom TV MP4:", OUT_MP4)
+    print("Rendered 45s 3D Phone Keynote MP4:", OUT_MP4)
 
 if __name__ == "__main__":
     render()
