@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanTag — Live Interactive Cursor Demo</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <style>
+    :root { --bg:#08090e; --card:#13151d; --sub:#1c1f2a; --border:#252938; --text:#f5f7fc; --muted:#98a2b7; --blue:#0381fe; --cyan:#00c6ff; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif; }
+    .wrap { max-width:960px; margin:0 auto; padding:18px 16px 64px; }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 22px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; color:var(--text); text-decoration:none; }
+    .brand img { width:32px; height:32px; border-radius:24%; }
+    .nav-links { display:flex; gap:12px; font-size:13.5px; flex-wrap:wrap; }
+    .nav-links a { color:var(--muted); text-decoration:none; padding:6px 10px; border-radius:999px; }
+    .nav-links a.active, .nav-links a:hover { color:var(--text); background:var(--sub); }
+
+    .layout { display:grid; grid-template-columns:1fr 340px; gap:22px; align-items:center; }
+    @media (max-width:780px) { .layout { grid-template-columns:1fr; } }
+
+    .phone {
+      width:320px; height:640px; margin:0 auto; border-radius:46px;
+      background:#000; border:5px solid #2b3040; padding:14px;
+      display:flex; flex-direction:column; position:relative; overflow:hidden;
+      transition: transform 0.1s ease-out;
+    }
+    .glare { position:absolute; inset:0; pointer-events:none; border-radius:42px; }
+    .p-header { padding:10px 6px; display:flex; justify-content:space-between; align-items:center; }
+    .p-view {
+      flex:1; border-radius:26px; background:radial-gradient(circle at 50% 45%, #16243a, #090c14);
+      position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.12);
+    }
+    .obj-box {
+      position:absolute; border-radius:22px; border:2.5px solid #00e5ff;
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.55), inset 0 0 16px rgba(0, 229, 255, 0.25);
+      cursor:pointer; transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .obj-box:hover { transform:scale(1.04); box-shadow: 0 0 34px rgba(0, 229, 255, 0.9); }
+    .obj-pill {
+      position:absolute; top:-32px; left:50%; transform:translateX(-50%);
+      white-space:nowrap; background:rgba(18,22,36,0.92); color:#fff;
+      font-size:11.5px; font-weight:700; padding:5px 11px; border-radius:999px;
+      border:1px solid #00e5ff;
+    }
+    .p-controls { margin-top:10px; border-radius:24px; padding:12px; background:#17171a; transition:all 0.25s; }
+    .p-btn { margin-top:8px; height:42px; border-radius:999px; background:#0381fe; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13.5px; }
+
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:24px; padding:20px; }
+    .skin-btn {
+      width:100%; text-align:left; padding:12px 14px; border-radius:14px; margin-top:8px;
+      background:var(--sub); color:var(--text); border:1px solid var(--border); cursor:pointer; font-weight:600;
+    }
+    .skin-btn.active { border-color:var(--cyan); background:rgba(0,198,255,0.12); }
+    .detail-box { margin-top:14px; padding:14px; border-radius:16px; background:var(--sub); font-size:13.5px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="index.html"><img src="assets/logo.png" alt="ScanTag" /><span>ScanTag</span></a>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="compatibility.html">Phone Checker</a>
+        <a class="active" href="preview.html">Live Interactive Demo</a>
+        <a href="tv.html">Bloom TV</a>
+        <a href="viewer.html">3D Viewer</a>
+      </div>
+    </nav>
+
+    <div class="layout">
+      <div>
+        <div class="phone" id="phone">
+          <div class="glare" id="glare"></div>
+          <div class="p-header">
+            <strong style="font-size:18px;">ScanTag</strong>
+            <span id="skinLabel" style="font-size:11px; color:#00c6ff;">One UI</span>
+          </div>
+          <div class="p-view" id="pView">
+            <div class="obj-box" style="left:28px; top:70px; width:135px; height:110px;" data-name="Bambu Lab P2S" data-price="€799">
+              <div class="obj-pill">Bambu Lab P2S • €799</div>
+            </div>
+            <div class="obj-box" style="right:24px; top:210px; width:125px; height:125px;" data-name="Espresso Pro" data-price="€549">
+              <div class="obj-pill">Espresso Pro • €549</div>
+            </div>
+          </div>
+          <div class="p-controls" id="pControls">
+            <div style="font-size:12px; color:#98a2b7;">Move cursor over phone &amp; tap halo</div>
+            <div class="p-btn" id="pBtn">✦ Finish &amp; process 3D</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2 style="font-size:20px; margin-bottom:6px;">Live OS Skin Switcher</h2>
+        <p style="font-size:13.5px; color:var(--muted);">Move your cursor across the phone to see the live 3D tilt, specular glare, and ColorOS object halo.</p>
+        <button class="skin-btn active" data-skin="oneui">Samsung One UI (OLED #000)</button>
+        <button class="skin-btn" data-skin="pixel">Google Pixel Material You</button>
+        <button class="skin-btn" data-skin="hyperos">Xiaomi HyperOS Liquid Glass</button>
+        <button class="skin-btn" data-skin="ios">Apple iPhone Liquid Glass</button>
+        <div class="detail-box" id="detailBox">Tap any glowing halo inside the phone preview to inspect its live price card.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const phone = document.getElementById('phone');
+    const glare = document.getElementById('glare');
+    const pControls = document.getElementById('pControls');
+    const pBtn = document.getElementById('pBtn');
+    const skinLabel = document.getElementById('skinLabel');
+    const detailBox = document.getElementById('detailBox');
+
+    phone.addEventListener('pointermove', e => {
+      const r = phone.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const rx = ((y / r.height) - 0.5) * -12;
+      const ry = ((x / r.width) - 0.5) * 12;
+      phone.style.transform = `perspective(800px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      glare.style.background = `radial-gradient(280px circle at ${x}px ${y}px, rgba(255,255,255,0.16), transparent 60%)`;
+    });
+    phone.addEventListener('pointerleave', () => { phone.style.transform = 'none'; glare.style.background = 'none'; });
+
+    document.querySelectorAll('.obj-box').forEach(b => {
+      b.onclick = () => {
+        detailBox.innerHTML = `<strong style="color:#fff;">${b.dataset.name} — ${b.dataset.price}</strong><br/>ColorOS halo active • Zero API key open-source detection.`;
+      };
+    });
+
+    const skins = {
+      oneui: { label:'One UI', bg:'#000', card:'#17171a', border:'none', btn:'#0381fe' },
+      pixel: { label:'Pixel Material You', bg:'#111318', card:'#1e232e', border:'none', btn:'#5c8df6' },
+      hyperos: { label:'HyperOS Liquid Glass', bg:'#060a12', card:'rgba(24,32,48,0.72)', border:'1px solid rgba(255,255,255,0.28)', btn:'#00a6ff' },
+      ios: { label:'iPhone Liquid Glass', bg:'#05070d', card:'rgba(255,255,255,0.14)', border:'1px solid rgba(255,255,255,0.32)', btn:'rgba(255,255,255,0.22)' }
+    };
+    document.querySelectorAll('.skin-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.skin-btn').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        const s = skins[btn.dataset.skin];
+        skinLabel.textContent = s.label;
+        phone.style.background = s.bg;
+        pControls.style.background = s.card;
+        pControls.style.border = s.border;
+        pBtn.style.background = s.btn;
+      };
+    });
+  </script>
+</body>
+</html>

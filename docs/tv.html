@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanTag Bloom TV — Real Content &amp; Dynamic Ambient Bloom</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <style>
+    :root { --bg:#05060a; --card:#12141c; --sub:#1c1f2b; --border:#272b3b; --text:#f5f7fc; --muted:#98a2b7; --blue:#0381fe; --cyan:#00c6ff; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif; min-height:100vh; transition: background 0.35s ease; }
+    .wrap { max-width:1040px; margin:0 auto; padding:18px 16px 64px; }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 22px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; color:var(--text); text-decoration:none; }
+    .brand img { width:32px; height:32px; border-radius:24%; }
+    .nav-links { display:flex; gap:12px; font-size:13.5px; flex-wrap:wrap; }
+    .nav-links a { color:var(--muted); text-decoration:none; padding:6px 10px; border-radius:999px; }
+    .nav-links a.active, .nav-links a:hover { color:var(--text); background:var(--sub); }
+
+    .tv-stage {
+      position:relative; margin:14px auto 24px; max-width:920px; aspect-ratio:16/9;
+      border-radius:20px; background:#000; border:6px solid #1e222d;
+      overflow:hidden; display:flex; align-items:center; justify-content:center;
+      transition: box-shadow 0.25s ease;
+    }
+    video, img.tv-media { width:100%; height:100%; object-fit:contain; display:none; }
+    .tv-placeholder { text-align:center; padding:24px; color:var(--muted); }
+
+    .controls {
+      background:var(--card); border:1px solid var(--border); border-radius:22px;
+      padding:20px; display:flex; gap:12px; flex-wrap:wrap; align-items:center;
+    }
+    input[type="text"] {
+      flex:1; min-width:220px; padding:11px 14px; border-radius:12px;
+      border:1px solid var(--border); background:var(--sub); color:var(--text); font-size:14px;
+    }
+    .btn {
+      padding:11px 18px; border-radius:999px; border:none; font-weight:600;
+      font-size:13.5px; cursor:pointer; color:#fff; background:var(--blue);
+    }
+    .btn-sub { background:var(--sub); border:1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="index.html"><img src="assets/logo.png" alt="ScanTag" /><span>ScanTag</span></a>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="compatibility.html">Phone Checker</a>
+        <a href="preview.html">Live Interactive Demo</a>
+        <a class="active" href="tv.html">Bloom TV</a>
+        <a href="viewer.html">3D Viewer</a>
+      </div>
+    </nav>
+
+    <h1 style="font-size:28px; margin-bottom:6px;">ScanTag Bloom TV</h1>
+    <p style="color:var(--muted); font-size:14.5px;">Open this page on your Smart TV (or cast from your phone) and load any local video, image, or stream URL to project real-time ambient Bloom lighting.</p>
+
+    <div class="tv-stage" id="tvStage">
+      <div class="tv-placeholder" id="tvPlaceholder">
+        <div style="font-size:20px; color:#fff; font-weight:600; margin-bottom:6px;">Bloom TV Ready</div>
+        <div>Choose a local video/image or paste a stream URL below</div>
+      </div>
+      <video id="tvVideo" controls playsinline autoplay loop crossorigin="anonymous"></video>
+      <img id="tvImg" class="tv-media" alt="Bloom TV Media" />
+    </div>
+
+    <div class="controls">
+      <label class="btn">
+        Load Local Video / Photo
+        <input id="fileInput" type="file" accept="video/*,image/*" style="display:none;" />
+      </label>
+      <input id="urlInput" type="text" placeholder="Paste direct MP4 / WebM / Image URL..." />
+      <button class="btn" id="btnLoadUrl">Play URL</button>
+      <button class="btn btn-sub" id="btnFullscreen">Fullscreen TV</button>
+    </div>
+  </div>
+
+  <canvas id="sampler" width="16" height="9" style="display:none;"></canvas>
+  <script>
+    const stage = document.getElementById('tvStage');
+    const ph = document.getElementById('tvPlaceholder');
+    const vid = document.getElementById('tvVideo');
+    const img = document.getElementById('tvImg');
+    const sampler = document.getElementById('sampler');
+    const ctx = sampler.getContext('2d', { willReadFrequently: true });
+
+    function showVideo(src) {
+      img.style.display = 'none'; ph.style.display = 'none';
+      vid.src = src; vid.style.display = 'block'; vid.play().catch(()=>{});
+    }
+    function showImage(src) {
+      vid.pause(); vid.style.display = 'none'; ph.style.display = 'none';
+      img.src = src; img.style.display = 'block';
+    }
+
+    document.getElementById('fileInput').onchange = e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const u = URL.createObjectURL(f);
+      if (f.type.startsWith('image/')) showImage(u); else showVideo(u);
+    };
+    document.getElementById('btnLoadUrl').onclick = () => {
+      const u = document.getElementById('urlInput').value.trim();
+      if (!u) return;
+      if (/\.(png|jpe?g|webp|gif)(\?|$)/i.test(u)) showImage(u); else showVideo(u);
+    };
+    document.getElementById('btnFullscreen').onclick = () => {
+      if (stage.requestFullscreen) stage.requestFullscreen();
+    };
+
+    // Real-time Ambient Bloom sampler
+    setInterval(() => {
+      try {
+        const el = vid.style.display === 'block' && vid.readyState >= 2 ? vid : (img.style.display === 'block' ? img : null);
+        if (!el) return;
+        ctx.drawImage(el, 0, 0, 16, 9);
+        const d = ctx.getImageData(0, 0, 16, 9).data;
+        let r = 0, g = 0, b = 0, n = d.length / 4;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i+1]; b += d[i+2]; }
+        r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+        stage.style.boxShadow = `0 0 110px 24px rgba(${r},${g},${b},0.65)`;
+        document.body.style.background = `radial-gradient(circle at 50% 42%, rgba(${r},${g},${b},0.22), #05060a 68%)`;
+      } catch (_) {}
+    }, 120);
+  </script>
+</body>
+</html>

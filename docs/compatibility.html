@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanTag — Phone &amp; TV Compatibility Checker</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <style>
+    :root { --bg:#08090e; --card:#13151d; --sub:#1c1f2a; --border:#252938; --text:#f5f7fc; --muted:#98a2b7; --blue:#0381fe; --green:#16a34a; --cyan:#00c6ff; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif; line-height:1.5; }
+    .wrap { max-width:860px; margin:0 auto; padding:18px 16px 64px; }
+    nav { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 22px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; color:var(--text); text-decoration:none; }
+    .brand img { width:32px; height:32px; border-radius:24%; }
+    .nav-links { display:flex; gap:12px; font-size:13.5px; flex-wrap:wrap; }
+    .nav-links a { color:var(--muted); text-decoration:none; padding:6px 10px; border-radius:999px; }
+    .nav-links a.active, .nav-links a:hover { color:var(--text); background:var(--sub); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:24px; padding:22px; margin-bottom:16px; }
+    h1 { font-size:30px; margin-bottom:8px; }
+    input, select {
+      width:100%; padding:12px 16px; border-radius:14px; border:1px solid var(--border);
+      background:var(--sub); color:var(--text); font-size:15px; margin:12px 0;
+    }
+    .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .chip { background:var(--sub); border:1px solid var(--border); color:var(--text); padding:7px 13px; border-radius:999px; font-size:13px; cursor:pointer; }
+    .chip:hover { border-color:var(--cyan); }
+    .result { background:var(--sub); border:1px solid var(--border); border-radius:18px; padding:18px; margin-top:10px; }
+    .ok { color:#4ade80; font-weight:700; font-size:14px; margin-bottom:6px; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 20px; border-radius:999px; background:var(--blue); color:#fff; font-weight:600; text-decoration:none; margin-top:12px; font-size:14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="index.html"><img src="assets/logo.png" alt="ScanTag" /><span>ScanTag</span></a>
+      <div class="nav-links">
+        <a href="index.html">Home</a>
+        <a class="active" href="compatibility.html">Phone Checker</a>
+        <a href="preview.html">Live Interactive Demo</a>
+        <a href="tv.html">Bloom TV</a>
+        <a href="viewer.html">3D Viewer</a>
+      </div>
+    </nav>
+
+    <div class="card">
+      <h1>Is my phone or TV supported?</h1>
+      <p style="color:var(--muted); font-size:14.5px;">Search your device or pick a preset below to check native UI adaptation, 3D particle support, and download link.</p>
+      <input id="searchBox" type="text" placeholder="Type your device (e.g., Galaxy S24, Pixel 9, Xiaomi 15, iPhone 16 Pro, Samsung TV)..." />
+      <div class="chips">
+        <button class="chip" data-q="Samsung Galaxy S25">Galaxy S25</button>
+        <button class="chip" data-q="Samsung Galaxy S23">Galaxy S23</button>
+        <button class="chip" data-q="Samsung Galaxy A55">Galaxy A55</button>
+        <button class="chip" data-q="Google Pixel 9 Pro">Pixel 9 Pro</button>
+        <button class="chip" data-q="Xiaomi 15 HyperOS">Xiaomi 15 HyperOS</button>
+        <button class="chip" data-q="iPhone 16 Pro">iPhone 16 Pro</button>
+        <button class="chip" data-q="Smart TV">Smart TV (Bloom TV)</button>
+      </div>
+      <div class="result" id="resultBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const search = document.getElementById('searchBox');
+    const res = document.getElementById('resultBox');
+    const APK = 'https://github.com/leobillan/ScanTag/releases/download/v2.4.0/ScanTag-v2.4.0-Android.apk';
+    const IPA = 'https://github.com/leobillan/ScanTag/releases/download/v2.4.0/ScanTag-v2.4.0-iOS-unsigned.ipa';
+
+    function check(q) {
+      const s = (q || navigator.userAgent).toLowerCase();
+      if (/iphone|ipad|ios/.test(s)) {
+        res.innerHTML = `<div class="ok">✓ Supported — Apple iOS Liquid Glass</div>
+          <div><strong>Device:</strong> ${q || 'iPhone / iPad'}</div>
+          <div><strong>UI Mode:</strong> Native iOS 26 .glassEffect() (with .ultraThinMaterial fallback on iOS 18–25)</div>
+          <div><strong>AI &amp; 3D:</strong> SceneKit 3D particles + Apple Vision zero-key price tagging</div>
+          <a class="btn" href="${IPA}">Download iPhone (.ipa unsigned)</a>`;
+      } else if (/pixel/.test(s)) {
+        res.innerHTML = `<div class="ok">✓ Supported — Google Pixel Material You</div>
+          <div><strong>Device:</strong> ${q || 'Google Pixel'}</div>
+          <div><strong>UI Mode:</strong> Material You DynamicColors (wallpaper tonal palette)</div>
+          <div><strong>AI &amp; 3D:</strong> 120Hz OpenGL ES 3.0 + MiDaS + YOLOv8n zero-key</div>
+          <a class="btn" href="${APK}">Download Android (.apk)</a>`;
+      } else if (/xiaomi|redmi|poco|hyperos|miui/.test(s)) {
+        res.innerHTML = `<div class="ok">✓ Supported — Xiaomi HyperOS Liquid Glass</div>
+          <div><strong>Device:</strong> ${q || 'Xiaomi / HyperOS'}</div>
+          <div><strong>UI Mode:</strong> Frosted translucent HyperOS Liquid Glass cards + specular borders</div>
+          <div><strong>AI &amp; 3D:</strong> 120Hz OpenGL ES 3.0 + ColorOS-style object halo</div>
+          <a class="btn" href="${APK}">Download Android (.apk)</a>`;
+      } else if (/tv|tizen|webos|bravia|chromecast/.test(s)) {
+        res.innerHTML = `<div class="ok">✓ Supported — Bloom TV Web Mode</div>
+          <div><strong>Device:</strong> ${q || 'Smart TV'}</div>
+          <div><strong>Mode:</strong> Real-time video &amp; media playback with dynamic ambient color bloom</div>
+          <a class="btn" href="tv.html">Open Bloom TV Now</a>`;
+      } else {
+        res.innerHTML = `<div class="ok">✓ Supported — Samsung One UI &amp; Universal Android (arm64-v8a)</div>
+          <div><strong>Device:</strong> ${q || 'Android Smartphone'}</div>
+          <div><strong>UI Mode:</strong> Samsung One UI Native Design (#000000 OLED, 26dp cards, #0381FE) + skin switcher in ⚙</div>
+          <div><strong>AI &amp; 3D:</strong> 250k points, 3cm voxels, ColorOS halo, zero API key required</div>
+          <a class="btn" href="${APK}">Download Android (.apk)</a>`;
+      }
+    }
+    search.addEventListener('input', e => check(e.target.value));
+    document.querySelectorAll('.chip').forEach(c => c.onclick = () => { search.value = c.dataset.q; check(c.dataset.q); });
+    check('');
+  </script>
+</body>
+</html>

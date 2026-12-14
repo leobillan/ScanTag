@@ -2,124 +2,231 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ScanTag — Open Source 3D Room Scanner &amp; Price Tagger</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScanTag — Open Source 3D Room Scanner, Price Tagger &amp; Bloom TV</title>
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <style>
     :root {
-      --bg-canvas: #090A0F;
-      --bg-surface: #14161D;
-      --bg-surface-sub: #1E212B;
-      --border-divider: #262A36;
-      --text-primary: #F6F7FB;
-      --text-secondary: #98A0B3;
-      --accent-primary: #0381FE;
-      --accent-cyan: #00C6FF;
+      --bg: #08090e;
+      --card: #13151d;
+      --sub: #1c1f2a;
+      --border: #252938;
+      --text: #f5f7fc;
+      --muted: #98a2b7;
+      --blue: #0381fe;
+      --cyan: #00c6ff;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--bg-canvas);
-      color: var(--text-primary);
+      background: var(--bg);
+      color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Roboto', sans-serif;
       line-height: 1.5;
       min-height: 100vh;
     }
-    .wrap { max-width: 900px; margin: 0 auto; padding: 20px 16px 64px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 64px; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 0 22px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--text); text-decoration: none; }
+    .brand img { width: 32px; height: 32px; border-radius: 24%; }
+    .nav-links { display: flex; gap: 14px; font-size: 13.5px; flex-wrap: wrap; }
+    .nav-links a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 999px; }
+    .nav-links a:hover, .nav-links a.active { color: var(--text); background: var(--sub); }
 
     .update-banner {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-divider);
-      border-radius: 18px;
-      padding: 12px 16px;
-      margin-bottom: 22px;
-      flex-wrap: wrap;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 12px 16px; margin-bottom: 22px; flex-wrap: wrap;
     }
-    .update-text { font-size: 13.5px; font-weight: 500; }
-    .update-badge { color: var(--accent-cyan); font-weight: 700; }
+    .update-badge { color: var(--cyan); font-weight: 700; }
     .update-cta {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-height: 36px; padding: 0 16px;
-      border-radius: 9999px;
-      background: var(--accent-primary);
-      color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none;
+      min-height: 36px; padding: 0 16px; border-radius: 9999px;
+      background: var(--blue); color: #fff; font-size: 13px; font-weight: 600;
+      text-decoration: none; display: inline-flex; align-items: center;
     }
 
-    .viewing-header { text-align: center; padding: 16px 12px 28px; }
-    .squircle-logo { width: 92px; height: 92px; border-radius: 24%; margin: 0 auto 16px; display: block; }
-    h1 { font-size: clamp(32px, 5vw, 44px); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
-    .subtitle { max-width: 640px; margin: 0 auto 16px; color: var(--text-secondary); font-size: 15.5px; }
-
-    .card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-divider);
-      border-radius: 22px;
-      padding: 22px;
-      margin-bottom: 16px;
+    .hero {
+      text-align: center; padding: 26px 20px 30px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 26px;
+      margin-bottom: 18px; position: relative; overflow: hidden;
+      transition: transform 0.15s ease-out;
     }
-    .card-title { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
-    .card-sub { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
-    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hero-glare {
+      position: absolute; inset: 0; pointer-events: none; opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .hero:hover .hero-glare { opacity: 1; }
+    .squircle-logo { width: 92px; height: 92px; border-radius: 24%; margin: 0 auto 14px; display: block; }
+    h1 { font-size: clamp(32px, 5vw, 46px); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .subtitle { max-width: 650px; margin: 0 auto 20px; color: var(--muted); font-size: 15.5px; }
+    .cta-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      min-height: 46px; padding: 0 22px;
-      border-radius: 9999px; font-size: 14.5px; font-weight: 600;
-      text-decoration: none; color: var(--text-primary); background: var(--bg-surface-sub);
+      min-height: 46px; padding: 0 22px; border-radius: 9999px;
+      font-size: 14.5px; font-weight: 600; text-decoration: none;
+      color: var(--text); background: var(--sub); border: 1px solid var(--border);
     }
-    .btn-primary { background: var(--accent-primary); color: #FFFFFF; }
-    .btn-cyan { background: #0E7490; color: #FFFFFF; }
+    .btn-primary { background: var(--blue); border-color: transparent; color: #fff; }
+    .btn-cyan { background: #0e7490; border-color: transparent; color: #fff; }
 
-    .item-row { padding: 13px 0; }
-    .item-divider { height: 1px; background: var(--border-divider); }
-    .item-title { font-size: 15.5px; font-weight: 600; margin-bottom: 4px; }
-    .item-desc { font-size: 14px; color: var(--text-secondary); }
-    .item-desc a { color: var(--accent-primary); text-decoration: none; }
+    /* Supported Systems Interactive Slide */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 24px; padding: 22px; margin-bottom: 16px;
+    }
+    .slide-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+    .slide-controls { display: flex; gap: 8px; }
+    .slide-btn {
+      background: var(--sub); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .slide-stage {
+      background: var(--sub); border-radius: 20px; padding: 24px;
+      min-height: 185px; display: flex; flex-direction: column; justify-content: space-between;
+      border: 1px solid var(--border); transition: all 0.3s ease;
+    }
+    .slide-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px; margin-bottom: 10px; width: fit-content; }
+    .slide-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .slide-desc { font-size: 14.5px; color: var(--muted); }
+    .dots { display: flex; gap: 8px; margin-top: 14px; justify-content: center; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--border); cursor: pointer; transition: width 0.2s; }
+    .dot.active { width: 24px; background: var(--cyan); }
 
-    footer { text-align: center; margin-top: 28px; font-size: 12.5px; color: var(--text-secondary); }
-    footer a { color: var(--accent-primary); text-decoration: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .mini-card {
+      background: var(--sub); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; text-decoration: none; color: var(--text); display: block;
+    }
+    .mini-card h3 { font-size: 15.5px; margin-bottom: 4px; }
+    .mini-card p { font-size: 13px; color: var(--muted); }
+
+    footer { text-align: center; margin-top: 28px; font-size: 12.5px; color: var(--muted); }
+    footer a { color: var(--blue); text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="update-banner">
-      <div class="update-text">
-        <span class="update-badge">ScanTag v2.4.0</span> — Adaptive OS (Pixel Material You, HyperOS Liquid Glass, Universal Samsung One UI &amp; iOS)
+    <nav>
+      <a class="brand" href="index.html">
+        <img src="assets/logo.png" alt="ScanTag" />
+        <span>ScanTag</span>
+      </a>
+      <div class="nav-links">
+        <a class="active" href="index.html">Home</a>
+        <a href="compatibility.html">Phone Checker</a>
+        <a href="preview.html">Live Interactive Demo</a>
+        <a href="tv.html">Bloom TV</a>
+        <a href="viewer.html">3D Viewer</a>
       </div>
-      <a class="update-cta" href="https://github.com/leobillan/ScanTag/releases/tag/v2.4.0">Get v2.4.0</a>
+    </nav>
+
+    <div class="update-banner">
+      <div><span class="update-badge">ScanTag v2.4.0</span> — Adaptive OS (Pixel, HyperOS, Samsung, iPhone) &amp; Bloom TV</div>
+      <a class="update-cta" href="https://github.com/leobillan/ScanTag/releases/tag/v2.4.0">Download v2.4.0</a>
     </div>
 
-    <section class="viewing-header">
+    <section class="hero" id="heroCard">
+      <div class="hero-glare" id="heroGlare"></div>
       <img class="squircle-logo" src="assets/logo.png" alt="ScanTag logo" />
       <h1>ScanTag</h1>
-      <p class="subtitle">Scan your room in 3D with particles, process and revisit the full room model, and see instant glowing price tags on detected objects — no API key required.</p>
-    </section>
-
-    <section class="card">
-      <div class="card-title">Download ScanTag v2.4.0 (Open Source)</div>
-      <div class="card-sub">Adaptive Android APK (Samsung One UI, Pixel Material You, HyperOS Liquid Glass) and iPhone (.ipa unsigned).</div>
+      <p class="subtitle">Scan your room into a 3D particle cloud, revisit it anytime, see ColorOS-style price halos on objects without any API key, and cast real content to Bloom TV.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/leobillan/ScanTag/releases/download/v2.4.0/ScanTag-v2.4.0-Android.apk">Android Universal (.apk)</a>
         <a class="btn btn-cyan" href="https://github.com/leobillan/ScanTag/releases/download/v2.4.0/ScanTag-v2.4.0-iOS-unsigned.ipa">iPhone (.ipa unsigned)</a>
-        <a class="btn" href="viewer.html">WebGL 3D Viewer</a>
+        <a class="btn" href="preview.html">Try Live Interactive Demo</a>
       </div>
     </section>
 
     <section class="card">
-      <div class="card-title">Easy installation guide</div>
-      <div class="item-row">
-        <div class="item-title">Android (Samsung Galaxy S25 / One UI)</div>
-        <div class="item-desc">Download the .apk, tap to install (choose <em>More details → Install anyway</em> if Play Protect prompts), and open ScanTag. Works immediately with open-source on-device AI.</div>
+      <div class="slide-header">
+        <div>
+          <h2 style="font-size:19px;">Supported Systems &amp; Adaptive UI Slide</h2>
+          <p style="font-size:13.5px; color:var(--muted);">ScanTag adapts automatically to your phone or TV operating system</p>
+        </div>
+        <div class="slide-controls">
+          <button class="slide-btn" id="prevSlide">← Prev</button>
+          <button class="slide-btn" id="nextSlide">Next →</button>
+        </div>
       </div>
-      <div class="item-divider"></div>
-      <div class="item-row">
-        <div class="item-title">iPhone (Recommended IPA installer: SideStore / AltStore / Sideloadly)</div>
-        <div class="item-desc">Download the unsigned .ipa and install via <a href="https://sidestore.io">SideStore</a> (recommended for wireless refresh), <a href="https://altstore.io">AltStore</a>, or <a href="https://sideloadly.io">Sideloadly</a>. Trust your certificate in <em>Settings → General → VPN &amp; Device Management</em>.</div>
+      <div class="slide-stage" id="slideStage">
+        <div>
+          <span class="slide-tag" id="slideTag">Samsung One UI</span>
+          <div class="slide-title" id="slideTitle">Samsung Galaxy (S22–S25, A-Series, Z Fold)</div>
+          <div class="slide-desc" id="slideDesc">True OLED #000000 canvas, 26dp grouped cards, #0381FE One UI Blue, thumb-reachable bottom controls, and 120Hz OpenGL ES 3.0 room scanning.</div>
+        </div>
+        <div class="dots" id="slideDots"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="font-size:19px; margin-bottom:12px;">Explore Interactive Pages</h2>
+      <div class="grid">
+        <a class="mini-card" href="compatibility.html">
+          <h3>Is my phone supported?</h3>
+          <p>Check your Galaxy, Pixel, Xiaomi HyperOS, iPhone, or Smart TV compatibility instantly.</p>
+        </a>
+        <a class="mini-card" href="preview.html">
+          <h3>Live Cursor-Reactive Demo</h3>
+          <p>Move your cursor to test the ColorOS price halo, glare pills, and switch OS themes live.</p>
+        </a>
+        <a class="mini-card" href="tv.html">
+          <h3>Bloom TV Mode</h3>
+          <p>Put your own videos or streams on your TV with real-time dynamic ambient wall bloom.</p>
+        </a>
+        <a class="mini-card" href="viewer.html">
+          <h3>WebGL 3D Point Cloud</h3>
+          <p>Orbit, zoom, and export 3D LiDAR point clouds directly in your browser.</p>
+        </a>
       </div>
     </section>
 
     <footer>
-      <p>ScanTag Open Source • <a href="https://github.com/leobillan/ScanTag">GitHub</a> • <a href="https://github.com/leobillan/ScanTag/releases">Releases</a></p>
+      <p>ScanTag Open Source • <a href="https://github.com/leobillan/ScanTag">GitHub</a> • <a href="https://github.com/leobillan/ScanTag/releases">Releases (v2.4.0)</a></p>
     </footer>
   </div>
+
+  <script>
+    const hero = document.getElementById('heroCard');
+    const glare = document.getElementById('heroGlare');
+    hero.addEventListener('pointermove', e => {
+      const r = hero.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const rx = ((y / r.height) - 0.5) * -5;
+      const ry = ((x / r.width) - 0.5) * 5;
+      hero.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      glare.style.background = `radial-gradient(420px circle at ${x}px ${y}px, rgba(0, 198, 255, 0.14), transparent 60%)`;
+    });
+    hero.addEventListener('pointerleave', () => { hero.style.transform = 'none'; });
+
+    const slides = [
+      { tag: 'Samsung One UI', bg: 'rgba(3,129,254,0.18)', col: '#5eb5ff', title: 'All Samsung Galaxy Phones (S22–S25, A-Series, Z Fold)', desc: 'True OLED #000000 canvas, 26dp grouped cards, #0381FE One UI Blue, thumb-reachable bottom controls, and 120Hz OpenGL ES 3.0 room scanning.' },
+      { tag: 'Google Pixel Material You', bg: 'rgba(168,199,250,0.18)', col: '#a8c7fa', title: 'Google Pixel 6 / 7 / 8 / 9 Pro', desc: 'DynamicColors tonal palette extracted from your wallpaper, Material 3 rounded pills, and zero-key TensorFlow Lite object & price detection.' },
+      { tag: 'Xiaomi HyperOS Liquid Glass', bg: 'rgba(0,198,255,0.18)', col: '#7ce8ff', title: 'Xiaomi, Redmi & POCO (HyperOS)', desc: 'Frosted translucent glass cards with crisp specular borders, smooth blur surfaces, and ColorOS-style luminous object halos.' },
+      { tag: 'Apple iOS 26 Liquid Glass', bg: 'rgba(255,255,255,0.14)', col: '#ffffff', title: 'iPhone (iOS 18–26 • SideStore / AltStore IPA)', desc: 'Native SwiftUI .glassEffect() on iOS 26+ with .ultraThinMaterial fallback, SceneKit 3D particles, Apple Vision zero-key tagging, and WKWebView prices.' },
+      { tag: 'Bloom TV Mode', bg: 'rgba(168,85,247,0.2)', col: '#d8b4fe', title: 'Smart TV / Web Cast with Real-Time Bloom', desc: 'Load your own video or stream URL onto your TV screen with dynamic ambient color bloom projected onto your room.' }
+    ];
+    let idx = 0;
+    const tagEl = document.getElementById('slideTag');
+    const titleEl = document.getElementById('slideTitle');
+    const descEl = document.getElementById('slideDesc');
+    const dotsEl = document.getElementById('slideDots');
+
+    function renderSlide() {
+      const s = slides[idx];
+      tagEl.textContent = s.tag;
+      tagEl.style.background = s.bg;
+      tagEl.style.color = s.col;
+      titleEl.textContent = s.title;
+      descEl.textContent = s.desc;
+      dotsEl.innerHTML = slides.map((_, i) => `<span class="dot ${i === idx ? 'active' : ''}" data-i="${i}"></span>`).join('');
+      dotsEl.querySelectorAll('.dot').forEach(d => d.onclick = () => { idx = +d.dataset.i; renderSlide(); });
+    }
+    document.getElementById('prevSlide').onclick = () => { idx = (idx - 1 + slides.length) % slides.length; renderSlide(); };
+    document.getElementById('nextSlide').onclick = () => { idx = (idx + 1) % slides.length; renderSlide(); };
+    setInterval(() => { idx = (idx + 1) % slides.length; renderSlide(); }, 5500);
+    renderSlide();
+  </script>
 </body>
 </html>
