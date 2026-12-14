@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ScanTag — Open Source 3D Room Scanner &amp; Cloud AI Price Tagger</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <style>
+    :root {
+      --bg-canvas: #000000;
+      --bg-surface: #17171A;
+      --bg-surface-sub: #242429;
+      --border-divider: #2C2C30;
+      --text-primary: #FAFAFC;
+      --text-secondary: #8E8E93;
+      --accent-primary: #0381FE;
+      --ai-gradient: linear-gradient(135deg, #2575FC 0%, #6A11CB 50%, #00C6FF 100%);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+      line-height: 1.45;
+      min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 18px 16px 64px; }
+
+    .update-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-divider);
+      border-radius: 26px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .update-text { font-size: 13.5px; font-weight: 500; }
+    .ai-star {
+      background: var(--ai-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-weight: 700;
+    }
+    .update-cta {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 36px; padding: 0 16px;
+      border-radius: 9999px;
+      background: var(--accent-primary);
+      color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+
+    .viewing-header { text-align: center; padding: 20px 12px 26px; }
+    .squircle-logo { width: 96px; height: 96px; border-radius: 26%; margin: 0 auto 18px; display: block; }
+    h1 {
+      font-size: clamp(32px, 5vw, 44px);
+      font-weight: 300; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 10px;
+    }
+    .subtitle { max-width: 640px; margin: 0 auto 18px; color: var(--text-secondary); font-size: 15px; }
+
+    .oneui-card {
+      background: var(--bg-surface);
+      border-radius: 26px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
+    .card-sub { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; }
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 48px; padding: 0 22px;
+      border-radius: 9999px; font-size: 15px; font-weight: 600;
+      text-decoration: none; color: var(--text-primary); background: var(--bg-surface-sub);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent-primary); color: #FFFFFF; }
+    .btn-ai { background: var(--ai-gradient); color: #FFFFFF; }
+
+    .item-row { padding: 14px 0; }
+    .item-divider { height: 1px; background: var(--border-divider); margin: 0 4px; }
+    .item-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .item-desc { font-size: 14px; color: var(--text-secondary); }
+    .item-desc a { color: var(--accent-primary); text-decoration: none; }
+
+    footer { text-align: center; margin-top: 28px; font-size: 12.5px; color: var(--text-secondary); }
+    footer a { color: var(--accent-primary); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="update-banner">
+      <div class="update-text">
+        <span class="ai-star">✦ ScanTag v1.0.0 (Open Source)</span> — Cloud AI 3D Room Scanner &amp; Price Tagger for Galaxy S25 &amp; iPhone
+      </div>
+      <a class="update-cta" href="https://github.com/leobillan/ScanTag/releases/latest">Latest release</a>
+    </div>
+
+    <section class="viewing-header">
+      <img class="squircle-logo" src="assets/logo.png" alt="ScanTag logo" />
+      <h1>ScanTag</h1>
+      <p class="subtitle">Scan your entire room into a high-definition 3D particle cloud, revisit it anytime, identify objects with Cloud Vision AI (e.g., Bambu Lab P2S), and inspect circled live prices on the web.</p>
+    </section>
+
+    <section class="oneui-card">
+      <div class="card-title">Download ScanTag</div>
+      <div class="card-sub">Native Samsung One UI (Galaxy S25 120Hz arm64-v8a) and native iPhone Liquid Glass (.ipa unsigned).</div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/leobillan/ScanTag/releases/download/v1.0.0/ScanTag-v1.0.0-GalaxyS25.apk">Android Galaxy S25 (.apk)</a>
+        <a class="btn btn-ai" href="https://github.com/leobillan/ScanTag/releases/download/v1.0.0/ScanTag-v1.0.0-iOS-unsigned.ipa">✦ iPhone Liquid Glass (.ipa)</a>
+        <a class="btn" href="viewer.html">WebGL 3D Viewer</a>
+      </div>
+    </section>
+
+    <section class="oneui-card">
+      <div class="card-title">Easy installation guide</div>
+      <div class="item-row">
+        <div class="item-title">Android (Samsung Galaxy S25 / One UI)</div>
+        <div class="item-desc">Download the .apk above, tap to install (choose <em>More details → Install anyway</em> if Play Protect prompts), grant Camera access, and paste your Cloud AI key in ⚙ Settings.</div>
+      </div>
+      <div class="item-divider"></div>
+      <div class="item-row">
+        <div class="item-title">iPhone (Recommended IPA installer: SideStore / AltStore / Sideloadly)</div>
+        <div class="item-desc">Download the unsigned .ipa and install it using <a href="https://sidestore.io">SideStore</a> (recommended for wireless refresh), <a href="https://altstore.io">AltStore</a>, or <a href="https://sideloadly.io">Sideloadly</a>. Then trust your profile in <em>Settings → General → VPN &amp; Device Management</em>.</div>
+      </div>
+    </section>
+
+    <footer>
+      <p>ScanTag Open Source • <a href="https://github.com/leobillan/ScanTag">GitHub</a> • <a href="https://github.com/leobillan/ScanTag/releases">Releases</a></p>
+    </footer>
+  </div>
+</body>
+</html>
