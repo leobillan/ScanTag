@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var tvYoloBadge: TextView
     private lateinit var tab3dScan: TextView
     private lateinit var tabLidarYolo: TextView
+    private lateinit var tabBloomTv: TextView
     private lateinit var btnScan: Button
     private lateinit var seekDepth: SeekBar
     private lateinit var seekPointSize: SeekBar
@@ -88,6 +89,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private val visitedSectors = BooleanArray(36)
 
     @Volatile private var mode3D = true
+    @Volatile private var bloomTvMode = false
     @Volatile private var isScanningRoom = false
     @Volatile private var currentEffect = LidarEffect.CRISP_BW
     @Volatile private var depthScale = 2.0f
@@ -130,6 +132,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         tvYoloBadge = findViewById(R.id.tvYoloBadge)
         tab3dScan = findViewById(R.id.tab3dScan)
         tabLidarYolo = findViewById(R.id.tabLidarYolo)
+        tabBloomTv = findViewById(R.id.tabBloomTv)
         btnScan = findViewById(R.id.btnScan)
         seekDepth = findViewById(R.id.seekDepth)
         seekPointSize = findViewById(R.id.seekPointSize)
@@ -213,6 +216,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             homeMenuContainer.visibility = View.GONE
             scannerContainer.visibility = View.VISIBLE
             mode3D = false
+            bloomTvMode = false
+            isScanningRoom = false
+            btnScan.text = "✦ Start 3D scan"
+            updateTabUI()
+        }
+        findViewById<Button>(R.id.btnMenuBloomTv).setOnClickListener {
+            homeMenuContainer.visibility = View.GONE
+            scannerContainer.visibility = View.VISIBLE
+            mode3D = false
+            bloomTvMode = true
             isScanningRoom = false
             btnScan.text = "✦ Start 3D scan"
             updateTabUI()
@@ -242,10 +255,17 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         tab3dScan.setOnClickListener {
             mode3D = true
+            bloomTvMode = false
             updateTabUI()
         }
         tabLidarYolo.setOnClickListener {
             mode3D = false
+            bloomTvMode = false
+            updateTabUI()
+        }
+        tabBloomTv.setOnClickListener {
+            mode3D = false
+            bloomTvMode = true
             updateTabUI()
         }
 
@@ -334,11 +354,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun updateTabUI() {
         val density = resources.displayMetrics.density
+        lidarOverlay.bloomTvMode = bloomTvMode
+        tab3dScan.background = null; tabLidarYolo.background = null; tabBloomTv.background = null
+        tab3dScan.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_secondary))
+        tabLidarYolo.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_secondary))
+        tabBloomTv.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_secondary))
         if (mode3D) {
             tab3dScan.setBackgroundResource(R.drawable.oneui_pill_primary)
             tab3dScan.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_primary))
-            tabLidarYolo.background = null
-            tabLidarYolo.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_secondary))
             glPointCloud.visibility = View.VISIBLE
             roomCompass.visibility = View.VISIBLE
             lidarOverlay.visibility = View.GONE
@@ -352,10 +375,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             cameraPreview.bringToFront()
             tvScanHint.visibility = View.VISIBLE
         } else {
-            tabLidarYolo.setBackgroundResource(R.drawable.oneui_pill_primary)
-            tabLidarYolo.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_primary))
-            tab3dScan.background = null
-            tab3dScan.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_secondary))
+            val activeTab = if (bloomTvMode) tabBloomTv else tabLidarYolo
+            activeTab.setBackgroundResource(R.drawable.oneui_pill_primary)
+            activeTab.setTextColor(ContextCompat.getColor(this, R.color.oneui_text_primary))
             glPointCloud.visibility = View.GONE
             roomCompass.visibility = View.GONE
             lidarOverlay.visibility = View.VISIBLE
@@ -751,7 +773,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 val json = JSONObject(body)
                 val latestTag = json.optString("tag_name", "v4.0.0")
                 val htmlUrl = json.optString("html_url", "https://github.com/leobillan/ScanTag/releases")
-                val isNewer = latestTag != "v2.4.0" && latestTag.isNotEmpty()
+                val isNewer = latestTag != "v2.5.0" && latestTag.isNotEmpty()
                 runOnUiThread {
                     if (isNewer) {
                         tvUpdateBanner.text = "✦ Update available: $latestTag — Tap to download"
@@ -760,12 +782,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(htmlUrl)))
                         }
                     } else {
-                        tvUpdateBanner.text = "✦ Up to date (ScanTag v2.4.0 • Adaptive OS)"
+                        tvUpdateBanner.text = "✦ Up to date (ScanTag v2.5.0 • Adaptive OS)"
                     }
                 }
             } catch (_: Throwable) {
                 runOnUiThread {
-                    tvUpdateBanner.text = "✦ ScanTag v2.4.0 • Pixel / HyperOS / One UI"
+                    tvUpdateBanner.text = "✦ ScanTag v2.5.0 • Pixel / HyperOS / One UI"
                 }
             }
         }

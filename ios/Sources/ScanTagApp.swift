@@ -14,7 +14,7 @@ struct CloudPriceTag: Identifiable {
 }
 
 enum ScanStage {
-    case home, capture, processing, explore3D, objectMode
+    case home, capture, processing, explore3D, objectMode, bloomTV
 }
 
 extension View {
@@ -51,8 +51,9 @@ struct ScanTagApp: App {
 
 final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @Published var stage: ScanStage = .home
-    @Published var statusText = "✦ ScanTag v2.4.0 • Ready"
-    @Published var updateBannerText = "✦ ScanTag v2.4.0 • Checking updates..."
+    @Published var statusText = "✦ ScanTag v2.5.0 • Ready"
+    @Published var updateBannerText = "✦ ScanTag v2.5.0 • Checking updates..."
+    @Published var trackedTvRect: CGRect? = nil
     @Published var updateURL: URL?
     @Published var pointCount = 0
     @Published var tags: [CloudPriceTag] = []
@@ -147,11 +148,11 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             }
             let html = (json["html_url"] as? String).flatMap(URL.init(string:))
             DispatchQueue.main.async {
-                if tag != "v2.4.0" && !tag.isEmpty {
+                if tag != "v2.5.0" && !tag.isEmpty {
                     self.updateBannerText = "✦ Update available: \(tag) — Tap to get"
                     self.updateURL = html
                 } else {
-                    self.updateBannerText = "✦ Up to date (ScanTag v2.4.0)"
+                    self.updateBannerText = "✦ Up to date (ScanTag v2.5.0)"
                 }
             }
         }.resume()
@@ -201,7 +202,29 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
                 lastVisionTime = now
                 runZeroKeyVision(cg: cg)
             }
+        } else if stage == .bloomTV {
+            let now = CFAbsoluteTimeGetCurrent()
+            if now - lastVisionTime > 0.15 {
+                lastVisionTime = now
+                trackTvScreen(cg: cg)
+            }
         }
+    }
+
+    private func trackTvScreen(cg: CGImage) {
+        let req = VNDetectRectanglesRequest { [weak self] request, _ in
+            guard let self, let rect = (request.results as? [VNRectangleObservation])?.first else { return }
+            let box = rect.boundingBox
+            let norm = CGRect(x: box.minX, y: 1.0 - box.maxY, width: box.width, height: box.height)
+            DispatchQueue.main.async {
+                self.trackedTvRect = norm
+                self.statusText = "✦ Bloom TV AR • Screen Locked"
+            }
+        }
+        req.minimumAspectRatio = 1.2
+        req.maximumAspectRatio = 2.4
+        req.minimumSize = 0.2
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
     }
 
     private func runZeroKeyVision(cg: CGImage) {
@@ -444,6 +467,15 @@ struct HomeMenuView: View {
                     .nativeLiquidGlassCapsule()
 
                     Button {
+                        engine.stage = .bloomTV
+                    } label: {
+                        Label("Bloom TV AR (Point at TV)", systemImage: "tv.fill")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    }
+                    .nativeLiquidGlassCapsule()
+
+                    Button {
                         engine.revisitSavedRoom()
                     } label: {
                         Label("Revisit saved 3D room", systemImage: "arrow.counterclockwise")
@@ -477,7 +509,30 @@ struct ScannerStageView: View {
         ZStack {
             // Viewport
             ZStack {
-                if engine.stage == .objectMode, let img = engine.lastPreviewImage {
+                if engine.stage == .bloomTV, let img = engine.lastPreviewImage {
+                    GeometryReader { geo in
+                        ZStack {
+                            Image(uiImage: img).resizable().scaledToFill()
+                                .frame(width: geo.size.width, height: geo.size.height).clipped()
+                            if let tv = engine.trackedTvRect {
+                                TimelineView(.animation) { tl in
+                                    let t = tl.date.timeIntervalSinceReferenceDate
+                                    let c1 = Color(hue: (t * 0.15).truncatingRemainder(dividingBy: 1.0), saturation: 0.85, brightness: 0.95)
+                                    let c2 = Color(hue: (t * 0.15 + 0.35).truncatingRemainder(dividingBy: 1.0), saturation: 0.9, brightness: 0.95)
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .fill(LinearGradient(colors: [c1, c2], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                        .overlay(Text("✦ Bloom TV AR").font(.caption.bold()).foregroundStyle(.white))
+                                        .shadow(color: c1.opacity(0.85), radius: 28)
+                                        .frame(width: tv.width * geo.size.width, height: tv.height * geo.size.height)
+                                        .position(x: tv.midX * geo.size.width, y: tv.midY * geo.size.height)
+                                }
+                            } else {
+                                Text("Point camera at your TV for Bloom TV AR")
+                                    .font(.caption.bold()).padding(12).nativeLiquidGlassCapsule()
+                            }
+                        }
+                    }
+                } else if engine.stage == .objectMode, let img = engine.lastPreviewImage {
                     GeometryReader { geo in
                         ZStack {
                             Image(uiImage: img).resizable().scaledToFill()
@@ -566,6 +621,13 @@ struct ScannerStageView: View {
                             Label("Objects", systemImage: "tag.circle.fill")
                                 .font(.subheadline.bold())
                                 .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        }
+                        .nativeLiquidGlassCapsule()
+
+                        Button { engine.stage = .bloomTV } label: {
+                            Label("TV", systemImage: "tv.fill")
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 14).padding(.vertical, 12)
                         }
                         .nativeLiquidGlassCapsule()
                     }

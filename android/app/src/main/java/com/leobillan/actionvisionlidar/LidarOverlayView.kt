@@ -31,7 +31,17 @@ class LidarOverlayView @JvmOverloads constructor(
     private var detections: List<YoloDetection> = emptyList()
     private var cloudTags: List<CloudPriceTag> = emptyList()
     private var centerDistMeters: Float = 0f
+    var bloomTvMode: Boolean = false
     var onPriceTagTapped: ((CloudPriceTag) -> Unit)? = null
+
+    private var trackedTvRect: RectF? = null
+    private val tvBloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        maskFilter = BlurMaskFilter(55f, BlurMaskFilter.Blur.NORMAL)
+    }
+    private val tvScreenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
 
     private val hitRects = ArrayList<Pair<RectF, CloudPriceTag>>()
     private var animPhase = 0f
@@ -114,6 +124,67 @@ class LidarOverlayView @JvmOverloads constructor(
             val tw = textPaint.measureText(distTxt)
             canvas.drawRoundRect(cx - tw * 0.5f - 12f, cy + 22f, cx + tw * 0.5f + 12f, cy + 60f, 14f, 14f, bgPaint)
             canvas.drawText(distTxt, cx - tw * 0.5f, cy + 50f, textPaint)
+        }
+
+        // Bloom TV AR Mode: detect TV/Monitor and overlay live tracked video + ambient color bloom
+        if (bloomTvMode && width > 0 && height > 0) {
+            val tvDet = detections.firstOrNull { it.label == "tv" || it.label == "monitor" || it.label == "laptop" }
+            if (tvDet != null) {
+                val target = RectF(
+                    tvDet.boxNorm.left * width,
+                    tvDet.boxNorm.top * height,
+                    tvDet.boxNorm.right * width,
+                    tvDet.boxNorm.bottom * height
+                )
+                val cur = trackedTvRect
+                trackedTvRect = if (cur == null) target else RectF(
+                    cur.left * 0.65f + target.left * 0.35f,
+                    cur.top * 0.65f + target.top * 0.35f,
+                    cur.right * 0.65f + target.right * 0.35f,
+                    cur.bottom * 0.65f + target.bottom * 0.35f
+                )
+            }
+            val tvBox = trackedTvRect
+            if (tvBox != null) {
+                val rCol = (130 + 110 * sin(animPhase * 0.9)).toInt().coerceIn(0, 255)
+                val gCol = (140 + 100 * sin(animPhase * 1.1 + 2.0)).toInt().coerceIn(0, 255)
+                val bCol = (200 + 55 * kotlin.math.cos(animPhase * 0.7)).toInt().coerceIn(0, 255)
+
+                // Ambient Bloom projected around the tracked TV
+                val bloomRect = RectF(tvBox.left - 36f, tvBox.top - 36f, tvBox.right + 36f, tvBox.bottom + 36f)
+                tvBloomPaint.color = Color.argb(175, rCol, gCol, bCol)
+                canvas.drawRoundRect(bloomRect, 34f, 34f, tvBloomPaint)
+
+                // Live animated video content inside the tracked TV frame
+                tvScreenPaint.shader = LinearGradient(
+                    tvBox.left, tvBox.top, tvBox.right, tvBox.bottom,
+                    intArrayOf(Color.rgb(rCol, gCol / 2, bCol), Color.rgb(20, gCol, bCol), Color.rgb(rCol / 2, 40, bCol)),
+                    null, Shader.TileMode.CLAMP
+                )
+                canvas.drawRoundRect(tvBox, 18f, 18f, tvScreenPaint)
+                tvScreenPaint.shader = null
+
+                // Animated cinema wave inside the TV
+                val waveCx = tvBox.left + tvBox.width() * (0.5f + 0.3f * sin(animPhase))
+                val waveCy = tvBox.centerY()
+                haloGlowPaint.color = Color.argb(190, 255, 255, 255)
+                canvas.drawCircle(waveCx, waveCy, tvBox.height() * 0.22f, haloGlowPaint)
+                canvas.drawRoundRect(tvBox, 18f, 18f, haloCorePaint)
+
+                val label = "✦ Bloom TV AR • Tracked"
+                val tw = textPaint.measureText(label)
+                canvas.drawRoundRect(tvBox.left, (tvBox.top - 48f).coerceAtLeast(8f), tvBox.left + tw + 28f, (tvBox.top - 4f).coerceAtLeast(52f), 20f, 20f, bgPaint)
+                canvas.drawText(label, tvBox.left + 14f, (tvBox.top - 16f).coerceAtLeast(40f), textPaint)
+            } else {
+                val hint = "Point camera at your TV for Bloom TV AR"
+                val tw = textPaint.measureText(hint)
+                val hx = (width - tw) * 0.5f
+                val hy = height * 0.5f
+                canvas.drawRoundRect(hx - 20f, hy - 36f, hx + tw + 20f, hy + 18f, 24f, 24f, bgPaint)
+                canvas.drawText(hint, hx, hy, textPaint)
+            }
+            postInvalidateDelayed(35)
+            return
         }
 
         // Draw ColorOS-style Luminous Halo + Instant Price Glare around valuable objects

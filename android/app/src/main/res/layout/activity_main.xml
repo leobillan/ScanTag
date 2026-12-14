@@ -168,11 +168,24 @@
                     android:id="@+id/btnMenuRevisit"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
+                    android:layout_marginBottom="10dp"
                     android:background="@drawable/oneui_squircle_btn"
                     app:backgroundTint="@null"
                     android:text="Revisit saved 3D room"
                     android:textAllCaps="false"
                     android:textColor="@color/oneui_cyan"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnMenuBloomTv"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:background="@drawable/oneui_squircle_btn"
+                    app:backgroundTint="@null"
+                    android:text="✦ Bloom TV AR (Point at TV)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oneui_text_primary"
                     android:textSize="14.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -382,9 +395,20 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:text="Object mode"
+                android:text="Objects"
                 android:textColor="@color/oneui_text_secondary"
-                android:textSize="13.5sp"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabBloomTv"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Bloom TV"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
