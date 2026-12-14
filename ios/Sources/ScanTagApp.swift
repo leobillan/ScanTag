@@ -51,8 +51,8 @@ struct ScanTagApp: App {
 
 final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @Published var stage: ScanStage = .home
-    @Published var statusText = "✦ ScanTag v1.1.0 • Ready"
-    @Published var updateBannerText = "✦ ScanTag v1.1.0 • Checking updates..."
+    @Published var statusText = "✦ ScanTag v1.2.0 • Ready"
+    @Published var updateBannerText = "✦ ScanTag v1.2.0 • Checking updates..."
     @Published var updateURL: URL?
     @Published var pointCount = 0
     @Published var tags: [CloudPriceTag] = []
@@ -62,6 +62,7 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
 
     @AppStorage("cloud_provider") var provider = "gemini"
     @AppStorage("cloud_api_key") var apiKey = ""
+    @AppStorage("price_currency") var currency = "EUR"
 
     let session = AVCaptureSession()
     let scene = SCNScene()
@@ -146,11 +147,11 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             }
             let html = (json["html_url"] as? String).flatMap(URL.init(string:))
             DispatchQueue.main.async {
-                if tag != "v1.1.0" && !tag.isEmpty {
+                if tag != "v1.2.0" && !tag.isEmpty {
                     self.updateBannerText = "✦ Update available: \(tag) — Tap to get"
                     self.updateURL = html
                 } else {
-                    self.updateBannerText = "✦ Up to date (ScanTag v1.1.0)"
+                    self.updateBannerText = "✦ Up to date (ScanTag v1.2.0)"
                 }
             }
         }.resume()
@@ -212,9 +213,10 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
                 let idLower = item.identifier.lowercased()
                 if let match = self.openPriceCatalog.first(where: { idLower.contains($0.0) }) {
                     let yOff = 0.35 + CGFloat(idx) * 0.14
+                    let formattedPrice = self.convertPrice(match.2)
                     found.append(CloudPriceTag(
                         name: match.1,
-                        priceText: match.2,
+                        priceText: formattedPrice,
                         rect: CGRect(x: 0.25, y: yOff, width: 0.5, height: 0.22)
                     ))
                 }
@@ -227,6 +229,16 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             }
         }
         try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
+    }
+
+    private func convertPrice(_ eurStr: String) -> String {
+        let digits = eurStr.filter { $0.isNumber }
+        guard let eur = Double(digits) else { return eurStr }
+        switch currency {
+        case "USD": return "$\(Int(eur * 1.08))"
+        case "CHF": return "CHF \(Int(eur * 0.96))"
+        default: return eurStr
+        }
     }
 
     private func appendFrameTo3D(cg: CGImage, yaw: Float) {
@@ -358,7 +370,7 @@ struct ScanTagRootView: View {
             PriceWebSheet(tag: tag)
         }
         .sheet(isPresented: $engine.showSettings) {
-            SettingsSheet(provider: $engine.provider, apiKey: $engine.apiKey)
+            SettingsSheet(provider: $engine.provider, apiKey: $engine.apiKey, currency: $engine.currency)
         }
     }
 }
@@ -606,10 +618,18 @@ struct WebSheetView: UIViewRepresentable {
 struct SettingsSheet: View {
     @Binding var provider: String
     @Binding var apiKey: String
+    @Binding var currency: String
     @Environment(\.dismiss) var dismiss
     var body: some View {
         NavigationStack {
             Form {
+                Section("Currency") {
+                    Picker("Price Currency", selection: $currency) {
+                        Text("EUR (€)").tag("EUR")
+                        Text("USD ($)").tag("USD")
+                        Text("CHF").tag("CHF")
+                    }.pickerStyle(.segmented)
+                }
                 Section("Open-source AI (Default)") {
                     Text("Apple Vision + local catalog works immediately with zero API key.")
                         .font(.footnote).foregroundStyle(.secondary)

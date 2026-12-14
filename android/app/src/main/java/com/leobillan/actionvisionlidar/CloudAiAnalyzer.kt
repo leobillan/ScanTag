@@ -18,29 +18,39 @@ data class CloudPriceTag(
 
 object CloudAiAnalyzer {
 
-    // Zero-key open-source product & retail price estimator for YOLOv8n detections
+    var activeCurrency: String = "EUR"
+
+    private fun formatPrice(eurAmount: Int): String {
+        return when (activeCurrency) {
+            "USD" -> "\$${(eurAmount * 1.08).toInt()}"
+            "CHF" -> "CHF ${(eurAmount * 0.96).toInt()}"
+            else -> "€$eurAmount"
+        }
+    }
+
+    // Zero-key open-source product & retail price estimator for YOLOv8n detections (EUR base)
     private val openSourcePriceCatalog = mapOf(
-        "laptop" to Pair("Laptop / Workstation", "€999"),
-        "tv" to Pair("4K Smart Display / TV", "€549"),
-        "monitor" to Pair("Desktop Monitor", "€329"),
-        "keyboard" to Pair("Mechanical Keyboard", "€119"),
-        "mouse" to Pair("Wireless Mouse", "€69"),
-        "cell phone" to Pair("Smartphone", "€899"),
-        "chair" to Pair("Ergonomic Chair", "€249"),
-        "couch" to Pair("Modern Sofa", "€690"),
-        "bed" to Pair("Bed Frame", "€450"),
-        "dining table" to Pair("Desk / Table", "€280"),
-        "microwave" to Pair("3D Printer / Appliance", "€599"),
-        "oven" to Pair("3D Printer / Enclosure", "€699"),
-        "refrigerator" to Pair("Tall Appliance", "€649"),
-        "bicycle" to Pair("Bicycle", "€520"),
-        "backpack" to Pair("Tech Backpack", "€89"),
-        "clock" to Pair("Smart Clock", "€49"),
-        "book" to Pair("Book / Manual", "€24"),
-        "bottle" to Pair("Insulated Bottle", "€29"),
-        "cup" to Pair("Ceramic Mug", "€15"),
-        "potted plant" to Pair("Indoor Plant", "€35"),
-        "person" to Pair("Person", "—")
+        "laptop" to Pair("Laptop / Workstation", 999),
+        "tv" to Pair("4K Smart Display / TV", 549),
+        "monitor" to Pair("Desktop Monitor", 329),
+        "keyboard" to Pair("Mechanical Keyboard", 119),
+        "mouse" to Pair("Wireless Mouse", 69),
+        "cell phone" to Pair("Smartphone", 899),
+        "chair" to Pair("Ergonomic Chair", 249),
+        "couch" to Pair("Modern Sofa", 690),
+        "bed" to Pair("Bed Frame", 450),
+        "dining table" to Pair("Desk / Table", 280),
+        "microwave" to Pair("3D Printer / Appliance", 599),
+        "oven" to Pair("3D Printer / Enclosure", 699),
+        "refrigerator" to Pair("Tall Appliance", 649),
+        "bicycle" to Pair("Bicycle", 520),
+        "backpack" to Pair("Tech Backpack", 89),
+        "clock" to Pair("Smart Clock", 49),
+        "book" to Pair("Book / Manual", 24),
+        "bottle" to Pair("Insulated Bottle", 29),
+        "cup" to Pair("Ceramic Mug", 15),
+        "potted plant" to Pair("Indoor Plant", 35),
+        "person" to Pair("Person", 0)
     )
 
     fun analyzeWithOpenSource(detections: List<YoloDetection>): List<CloudPriceTag> {
@@ -49,7 +59,7 @@ object CloudAiAnalyzer {
             .map { det ->
                 val entry = openSourcePriceCatalog[det.label]
                 val displayName = entry?.first ?: det.label.replaceFirstChar { it.uppercase() }
-                val price = entry?.second ?: "€49"
+                val price = formatPrice(entry?.second ?: 49)
                 CloudPriceTag(
                     name = displayName,
                     priceText = price,

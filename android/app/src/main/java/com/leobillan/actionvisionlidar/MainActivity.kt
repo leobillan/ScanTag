@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         lidarOverlay.onPriceTagTapped = { tag -> openPriceSheet(tag) }
 
         aiEngine = AiDepthAndYolo(this)
+        CloudAiAnalyzer.activeCurrency = getSharedPreferences("scantag", MODE_PRIVATE).getString("currency", "EUR") ?: "EUR"
         tvYoloBadge.text = aiEngine.aiStatus
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         rotSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -658,6 +659,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             "openrouter" -> rg.check(rbOpenRouter.id)
             else -> rg.check(rbGemini.id)
         }
+        val currRg = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val rbEur = RadioButton(this).apply { text = "EUR €"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        val rbUsd = RadioButton(this).apply { text = "USD $"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        val rbChf = RadioButton(this).apply { text = "CHF"; id = View.generateViewId(); setTextColor(ContextCompat.getColor(this@MainActivity, R.color.oneui_text_primary)) }
+        currRg.addView(rbEur); currRg.addView(rbUsd); currRg.addView(rbChf)
+        when (prefs.getString("currency", "EUR")) {
+            "USD" -> currRg.check(rbUsd.id)
+            "CHF" -> currRg.check(rbChf.id)
+            else -> currRg.check(rbEur.id)
+        }
         val keyInput = EditText(this).apply {
             hint = "Paste Cloud AI API key"
             setText(prefs.getString("api_key", ""))
@@ -674,7 +685,13 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     rbOpenRouter.id -> "openrouter"
                     else -> "gemini"
                 }
-                prefs.edit().putString("provider", prov).putString("api_key", keyInput.text.toString().trim()).apply()
+                val curr = when (currRg.checkedRadioButtonId) {
+                    rbUsd.id -> "USD"
+                    rbChf.id -> "CHF"
+                    else -> "EUR"
+                }
+                CloudAiAnalyzer.activeCurrency = curr
+                prefs.edit().putString("provider", prov).putString("currency", curr).putString("api_key", keyInput.text.toString().trim()).apply()
                 dialog.dismiss()
                 Toast.makeText(this@MainActivity, "Cloud AI saved ($prov)", Toast.LENGTH_SHORT).show()
             }
@@ -691,7 +708,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             text = "Export .PLY to Downloads"
             setOnClickListener { exportPlyToDownloads(); dialog.dismiss() }
         }
-        root.addView(title); root.addView(rg); root.addView(keyInput); root.addView(btnSave); root.addView(btnClearScan); root.addView(btnExportPly)
+        root.addView(title); root.addView(currRg); root.addView(rg); root.addView(keyInput); root.addView(btnSave); root.addView(btnClearScan); root.addView(btnExportPly)
         dialog.setContentView(root)
         dialog.show()
     }
@@ -709,7 +726,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 val json = JSONObject(body)
                 val latestTag = json.optString("tag_name", "v4.0.0")
                 val htmlUrl = json.optString("html_url", "https://github.com/leobillan/ScanTag/releases")
-                val isNewer = latestTag != "v1.1.0" && latestTag.isNotEmpty()
+                val isNewer = latestTag != "v1.2.0" && latestTag.isNotEmpty()
                 runOnUiThread {
                     if (isNewer) {
                         tvUpdateBanner.text = "✦ Update available: $latestTag — Tap to download"
@@ -718,12 +735,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(htmlUrl)))
                         }
                     } else {
-                        tvUpdateBanner.text = "✦ Up to date (ScanTag v1.1.0 • Galaxy S25)"
+                        tvUpdateBanner.text = "✦ Up to date (ScanTag v1.2.0 • Galaxy S25)"
                     }
                 }
             } catch (_: Throwable) {
                 runOnUiThread {
-                    tvUpdateBanner.text = "✦ ScanTag v1.1.0 • Galaxy S25 One UI"
+                    tvUpdateBanner.text = "✦ ScanTag v1.2.0 • Galaxy S25 One UI"
                 }
             }
         }
