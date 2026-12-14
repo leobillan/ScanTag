@@ -1,372 +1,549 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/oneui_bg"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="14dp"
-    android:paddingBottom="14dp">
+    android:background="@color/oneui_bg">
 
-    <!-- One UI Viewing Area (Top Header & Non-interactive Summary) -->
-    <LinearLayout
+    <!-- ==================== 1. MODERN ONE UI HOME MENU ==================== -->
+    <ScrollView
+        android:id="@+id/homeMenuContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingTop="4dp"
-        android:paddingBottom="12dp">
-
-        <ImageView
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:src="@mipmap/ic_launcher"
-            android:contentDescription="App icon" />
+        android:layout_height="match_parent"
+        android:padding="18dp"
+        android:fillViewport="true">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
             android:orientation="vertical">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- Viewing Area (Top 35%) -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="ScanTag"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="28dp"
+                android:paddingBottom="22dp">
+
+                <ImageView
+                    android:layout_width="80dp"
+                    android:layout_height="80dp"
+                    android:src="@mipmap/ic_launcher"
+                    android:contentDescription="ScanTag logo" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="ScanTag"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="34sp"
+                    android:fontFamily="sans-serif-light"
+                    android:letterSpacing="-0.02" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Open-source 3D room scanner &amp; instant price halo"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <!-- Prominent Update Banner -->
+            <LinearLayout
+                android:id="@+id/updateBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/oneui_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp">
+
+                <TextView
+                    android:id="@+id/tvUpdateBanner"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="✦ ScanTag v1.1.0 • Checking updates..."
+                    android:textColor="@color/oneui_cyan"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnDismissUpdate"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:gravity="center"
+                    android:text="✕"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Primary One UI Action Card: New 3D Room Scan -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/oneui_card"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Full 3D room scan"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="16dp"
+                    android:text="Capture your room with 3D particles, process into a navigable room model, and inspect objects."
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="13.5sp" />
+
+                <Button
+                    android:id="@+id/btnMenuNewScan"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:background="@drawable/oneui_galaxy_ai_pill"
+                    app:backgroundTint="@null"
+                    android:text="✦ Start 3D room scan"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Secondary One UI Card: Object Halo + Revisit -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/oneui_card"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Explore &amp; object pricing"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="14dp"
+                    android:text="Zero API key required — uses open-source YOLOv8n + MiDaS depth with ColorOS halo &amp; instant price tags."
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="13.5sp" />
+
+                <Button
+                    android:id="@+id/btnMenuObjectMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/oneui_pill_primary"
+                    app:backgroundTint="@null"
+                    android:text="Object mode (halo &amp; live prices)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnMenuRevisit"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:background="@drawable/oneui_squircle_btn"
+                    app:backgroundTint="@null"
+                    android:text="Revisit saved 3D room"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oneui_cyan"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvMenuAiInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingTop="6dp"
+                android:text="Open-source AI active • Tap to configure optional Cloud key"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ==================== 2. SCANNER & 3D ROOM VIEW ==================== -->
+    <LinearLayout
+        android:id="@+id/scannerContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="14dp"
+        android:visibility="gone">
+
+        <!-- Scanner Top Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:id="@+id/btnBackHome"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/oneui_squircle_btn"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="← Menu"
                 android:textColor="@color/oneui_text_primary"
-                android:textSize="28sp"
-                android:fontFamily="sans-serif-light"
-                android:letterSpacing="-0.02" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvSubtitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text="ScanTag 3D"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvStatsBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Cloud AI 3D room &amp; price scanner"
-                android:textColor="@color/oneui_text_secondary"
-                android:textSize="13sp" />
+                android:background="@drawable/oneui_squircle_btn"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="0° • 0 pts"
+                android:textColor="@color/oneui_cyan"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvStatsBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/oneui_squircle_btn"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="0° • 0 pts"
-            android:textColor="@color/oneui_cyan"
-            android:textSize="11.5sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- One UI Update Banner -->
-    <LinearLayout
-        android:id="@+id/updateBanner"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/oneui_card"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp">
-
-        <TextView
-            android:id="@+id/tvUpdateBanner"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="✦ ScanTag v1.0 • Galaxy S25 • Checking updates..."
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnDismissUpdate"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:gravity="center"
-            android:text="✕"
-            android:textColor="@color/oneui_text_secondary"
-            android:textSize="13sp" />
-    </LinearLayout>
-
-    <!-- Main One UI 26dp Rounded Viewport Card -->
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@drawable/oneui_card"
-        android:clipToOutline="true">
-
-        <androidx.camera.view.PreviewView
-            android:id="@+id/cameraPreview"
+        <!-- Main One UI 26dp Rounded Viewport Card -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <com.leobillan.actionvisionlidar.LidarOverlayView
-            android:id="@+id/lidarOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <com.leobillan.actionvisionlidar.PointCloudGLView
-            android:id="@+id/glPointCloud"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <com.leobillan.actionvisionlidar.RoomCompassView
-            android:id="@+id/roomCompass"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_gravity="top|end"
-            android:layout_margin="14dp" />
-
-        <TextView
-            android:id="@+id/tvScanHint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|start"
-            android:layout_margin="14dp"
-            android:background="#CC17171A"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
-            android:text="Drag to orbit • Pinch to zoom"
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="11.5sp" />
-
-        <TextView
-            android:id="@+id/tvYoloBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|start"
-            android:layout_margin="12dp"
-            android:background="#CC17171A"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:text="✦ Neural AI ready"
-            android:textColor="@color/oneui_cyan"
-            android:textSize="11.5sp"
-            android:textStyle="bold" />
-    </FrameLayout>
-
-    <!-- Detected Cloud AI Price Tags Strip -->
-    <HorizontalScrollView
-        android:id="@+id/priceTagsScroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:scrollbars="none"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/priceTagsContainer"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
-
-    <!-- One UI Thumb Interaction Area (Bottom 60%) -->
-    <!-- Segmented Mode Pill -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/oneui_card"
-        android:orientation="horizontal"
-        android:padding="4dp">
-
-        <TextView
-            android:id="@+id/tab3dScan"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@drawable/oneui_pill_primary"
-            android:gravity="center"
-            android:text="3D room scan"
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="13.5sp"
-            android:textStyle="bold" />
+            android:background="@drawable/oneui_card"
+            android:clipToOutline="true">
 
-        <TextView
-            android:id="@+id/tabLidarYolo"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="LiDAR + YOLO"
-            android:textColor="@color/oneui_text_secondary"
-            android:textSize="13.5sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            <androidx.camera.view.PreviewView
+                android:id="@+id/cameraPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
 
-    <!-- Grouped Controls Card (26dp radius + inset 1px divider) -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/oneui_card"
-        android:orientation="vertical"
-        android:padding="16dp">
+            <com.leobillan.actionvisionlidar.LidarOverlayView
+                android:id="@+id/lidarOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
 
+            <com.leobillan.actionvisionlidar.PointCloudGLView
+                android:id="@+id/glPointCloud"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.leobillan.actionvisionlidar.RoomCompassView
+                android:id="@+id/roomCompass"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="top|end"
+                android:layout_margin="14dp" />
+
+            <TextView
+                android:id="@+id/tvScanHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="14dp"
+                android:background="#CC17171A"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="Drag to orbit • Pinch to zoom"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="11.5sp" />
+
+            <!-- Stage 2 Processing Overlay -->
+            <LinearLayout
+                android:id="@+id/processingOverlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#DD000000"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="28dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✦ Processing 3D room scan..."
+                    android:textColor="@color/oneui_cyan"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="Aligning 3D particles &amp; tagging objects with open-source AI"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvYoloBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="12dp"
+                android:background="#CC17171A"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:text="✦ Open-Source AI ready"
+                android:textColor="@color/oneui_cyan"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
+        <!-- Detected Price Tags Strip -->
         <HorizontalScrollView
+            android:id="@+id/priceTagsScroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:scrollbars="none">
+            android:layout_marginTop="10dp"
+            android:scrollbars="none"
+            android:visibility="gone">
 
             <LinearLayout
-                android:id="@+id/effectChipsContainer"
+                android:id="@+id/priceTagsContainer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <View
+        <!-- Segmented Mode Pill -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="1dp"
+            android:layout_height="44dp"
             android:layout_marginTop="10dp"
-            android:layout_marginBottom="10dp"
-            android:background="@color/oneui_stroke" />
+            android:background="@drawable/oneui_card"
+            android:orientation="horizontal"
+            android:padding="4dp">
 
+            <TextView
+                android:id="@+id/tab3dScan"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/oneui_pill_primary"
+                android:gravity="center"
+                android:text="3D room"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tabLidarYolo"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Object mode"
+                android:textColor="@color/oneui_text_secondary"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Grouped Controls Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/oneui_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/effectChipsContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="@color/oneui_stroke" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Depth"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekDepth"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="40"
+                    android:progress="20"
+                    android:progressTint="@color/oneui_blue"
+                    android:thumbTint="@color/oneui_text_primary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Size"
+                    android:textColor="@color/oneui_text_secondary"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekPointSize"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="16"
+                    android:progress="6"
+                    android:progressTint="@color/oneui_blue"
+                    android:thumbTint="@color/oneui_text_primary" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchYolo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Halo"
+                    android:textColor="@color/oneui_text_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bottom Thumb-Anchored Action Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Depth"
-                android:textColor="@color/oneui_text_secondary"
-                android:textSize="12.5sp" />
-
-            <SeekBar
-                android:id="@+id/seekDepth"
+            <Button
+                android:id="@+id/btnScan"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_weight="1"
-                android:max="40"
-                android:progress="20"
-                android:progressTint="@color/oneui_blue"
-                android:thumbTint="@color/oneui_text_primary" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="Size"
-                android:textColor="@color/oneui_text_secondary"
-                android:textSize="12.5sp" />
-
-            <SeekBar
-                android:id="@+id/seekPointSize"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:max="16"
-                android:progress="6"
-                android:progressTint="@color/oneui_blue"
-                android:thumbTint="@color/oneui_text_primary" />
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchYolo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="YOLO"
+                android:background="@drawable/oneui_galaxy_ai_pill"
+                app:backgroundTint="@null"
+                android:text="✦ Finish &amp; process 3D"
+                android:textAllCaps="false"
                 android:textColor="@color/oneui_text_primary"
-                android:textSize="12.5sp" />
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnCloudAnalyze"
+                android:layout_width="86dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/oneui_pill_primary"
+                app:backgroundTint="@null"
+                android:text="✦ Prices"
+                android:textAllCaps="false"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnRevisit"
+                android:layout_width="64dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/oneui_squircle_btn"
+                app:backgroundTint="@null"
+                android:text="Save"
+                android:textAllCaps="false"
+                android:textColor="@color/oneui_cyan"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnSwitchCam"
+                android:layout_width="50dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/oneui_squircle_btn"
+                app:backgroundTint="@null"
+                android:text="Cam"
+                android:textAllCaps="false"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="11.5sp" />
+
+            <Button
+                android:id="@+id/btnClear"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/oneui_squircle_btn"
+                app:backgroundTint="@null"
+                android:text="⚙"
+                android:textAllCaps="false"
+                android:textColor="@color/oneui_text_primary"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/btnExport"
+                android:layout_width="1dp"
+                android:layout_height="1dp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
-
-    <!-- Bottom Thumb-Anchored Action Bar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginTop="12dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/btnScan"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@drawable/oneui_galaxy_ai_pill"
-            app:backgroundTint="@null"
-            android:text="✦ Start 3D room scan"
-            android:textAllCaps="false"
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnCloudAnalyze"
-            android:layout_width="86dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/oneui_pill_primary"
-            app:backgroundTint="@null"
-            android:text="✦ Price AI"
-            android:textAllCaps="false"
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnRevisit"
-            android:layout_width="64dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/oneui_squircle_btn"
-            app:backgroundTint="@null"
-            android:text="Revisit"
-            android:textAllCaps="false"
-            android:textColor="@color/oneui_cyan"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnSwitchCam"
-            android:layout_width="50dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/oneui_squircle_btn"
-            app:backgroundTint="@null"
-            android:text="Cam"
-            android:textAllCaps="false"
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="11.5sp" />
-
-        <Button
-            android:id="@+id/btnClear"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/oneui_squircle_btn"
-            app:backgroundTint="@null"
-            android:text="⚙"
-            android:textAllCaps="false"
-            android:textColor="@color/oneui_text_primary"
-            android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/btnExport"
-            android:layout_width="1dp"
-            android:layout_height="1dp"
-            android:visibility="gone" />
-    </LinearLayout>
-
-</LinearLayout>
+</FrameLayout>

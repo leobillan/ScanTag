@@ -66,10 +66,14 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var seekDepth: SeekBar
     private lateinit var seekPointSize: SeekBar
     private lateinit var switchYolo: SwitchCompat
+    private lateinit var homeMenuContainer: View
+    private lateinit var scannerContainer: View
+    private lateinit var processingOverlay: View
     private lateinit var effectChipsContainer: LinearLayout
     private lateinit var priceTagsScroll: HorizontalScrollView
     private lateinit var priceTagsContainer: LinearLayout
     @Volatile private var lastCameraBitmap: Bitmap? = null
+    @Volatile private var lastDetections: List<YoloDetection> = emptyList()
 
     private lateinit var aiEngine: AiDepthAndYolo
     private val aiExecutor = Executors.newSingleThreadExecutor()
@@ -124,6 +128,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         seekDepth = findViewById(R.id.seekDepth)
         seekPointSize = findViewById(R.id.seekPointSize)
         switchYolo = findViewById(R.id.switchYolo)
+        homeMenuContainer = findViewById(R.id.homeMenuContainer)
+        scannerContainer = findViewById(R.id.scannerContainer)
+        processingOverlay = findViewById(R.id.processingOverlay)
         effectChipsContainer = findViewById(R.id.effectChipsContainer)
         priceTagsScroll = findViewById(R.id.priceTagsScroll)
         priceTagsContainer = findViewById(R.id.priceTagsContainer)
@@ -185,6 +192,47 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun setupControls() {
+        findViewById<Button>(R.id.btnMenuNewScan).setOnClickListener {
+            homeMenuContainer.visibility = View.GONE
+            scannerContainer.visibility = View.VISIBLE
+            mode3D = true
+            isScanningRoom = true
+            lastCaptureYawDeg = -999f
+            btnScan.text = "✦ Finish & process 3D"
+            tvScanHint.text = "Turn slowly around the room..."
+            updateTabUI()
+        }
+        findViewById<Button>(R.id.btnMenuObjectMode).setOnClickListener {
+            homeMenuContainer.visibility = View.GONE
+            scannerContainer.visibility = View.VISIBLE
+            mode3D = false
+            isScanningRoom = false
+            btnScan.text = "✦ Start 3D scan"
+            updateTabUI()
+        }
+        findViewById<Button>(R.id.btnMenuRevisit).setOnClickListener {
+            val savedFile = File(filesDir, "saved_room.ply")
+            if (savedFile.exists()) {
+                val n = glPointCloud.loadPlyString(savedFile.readText())
+                homeMenuContainer.visibility = View.GONE
+                scannerContainer.visibility = View.VISIBLE
+                mode3D = true
+                isScanningRoom = false
+                btnScan.text = "✦ Start 3D scan"
+                tvStatsBadge.text = "Saved • ${n / 1000}k pts"
+                tvScanHint.text = "Revisiting saved 3D room • Drag to orbit"
+                updateTabUI()
+            } else {
+                Toast.makeText(this, "No saved room yet — start a 3D room scan first.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        findViewById<TextView>(R.id.btnBackHome).setOnClickListener {
+            isScanningRoom = false
+            scannerContainer.visibility = View.GONE
+            homeMenuContainer.visibility = View.VISIBLE
+        }
+        findViewById<TextView>(R.id.tvMenuAiInfo).setOnClickListener { openSettingsSheet() }
+
         tab3dScan.setOnClickListener {
             mode3D = true
             updateTabUI()
@@ -195,16 +243,29 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
 
         btnScan.setOnClickListener {
-            isScanningRoom = !isScanningRoom
             if (isScanningRoom) {
+                // Stage 1 -> Stage 2 (Processing) -> Stage 3 (Full 3D Room)
+                isScanningRoom = false
+                processingOverlay.visibility = View.VISIBLE
+                btnScan.text = "✦ Start 3D scan"
+                val savedFile = File(filesDir, "saved_room.ply")
+                aiExecutor.execute {
+                    savedFile.writeText(glPointCloud.exportPlyString())
+                    Thread.sleep(1100)
+                    runOnUiThread {
+                        processingOverlay.visibility = View.GONE
+                        mode3D = true
+                        updateTabUI()
+                        tvScanHint.text = "Full 3D room ready • Drag to navigate or switch to Object mode"
+                    }
+                }
+            } else {
+                isScanningRoom = true
                 mode3D = true
                 updateTabUI()
                 lastCaptureYawDeg = -999f
-                btnScan.text = "Stop 3D room scan"
-                tvScanHint.text = "Turn slowly 360° to scan room"
-            } else {
-                btnScan.text = "✦ Start 3D room scan"
-                tvScanHint.text = "Drag to orbit • Pinch to zoom"
+                btnScan.text = "✦ Finish & process 3D"
+                tvScanHint.text = "Turn slowly around the room..."
             }
         }
 
@@ -377,6 +438,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val centerDistM = (0.45f / centerInv).coerceIn(0.3f, 15.0f)
 
         val dets = if (yoloEnabled) aiEngine.detectObjects(frame, depthMap, dw, dh) else emptyList()
+        lastDetections = dets
 
         if (!mode3D) {
             val outBmp = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
@@ -505,14 +567,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val prefs = getSharedPreferences("scantag", MODE_PRIVATE)
         val provider = prefs.getString("provider", "gemini") ?: "gemini"
         val apiKey = prefs.getString("api_key", "") ?: ""
-        if (apiKey.isBlank()) {
-            openSettingsSheet()
-            Toast.makeText(this, "Enter your Cloud AI key (Gemini / OpenAI / OpenRouter)", Toast.LENGTH_LONG).show()
-            return
-        }
-        tvYoloBadge.text = "✦ Analyzing room in Cloud AI..."
+        tvYoloBadge.text = "✦ Analyzing objects & prices..."
         aiExecutor.execute {
-            val (tags, status) = CloudAiAnalyzer.analyzeRoomFrame(bmp, provider, apiKey)
+            val (tags, status) = CloudAiAnalyzer.analyzeRoomFrame(bmp, provider, apiKey, lastDetections)
             runOnUiThread {
                 tvYoloBadge.text = status
                 lidarOverlay.updateCloudTags(tags)
@@ -652,7 +709,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 val json = JSONObject(body)
                 val latestTag = json.optString("tag_name", "v4.0.0")
                 val htmlUrl = json.optString("html_url", "https://github.com/leobillan/ScanTag/releases")
-                val isNewer = latestTag != "v1.0.0" && latestTag.isNotEmpty()
+                val isNewer = latestTag != "v1.1.0" && latestTag.isNotEmpty()
                 runOnUiThread {
                     if (isNewer) {
                         tvUpdateBanner.text = "✦ Update available: $latestTag — Tap to download"
@@ -661,12 +718,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(htmlUrl)))
                         }
                     } else {
-                        tvUpdateBanner.text = "✦ Up to date (ScanTag v1.0.0 • Galaxy S25)"
+                        tvUpdateBanner.text = "✦ Up to date (ScanTag v1.1.0 • Galaxy S25)"
                     }
                 }
             } catch (_: Throwable) {
                 runOnUiThread {
-                    tvUpdateBanner.text = "✦ ScanTag v1.0.0 • Galaxy S25 One UI"
+                    tvUpdateBanner.text = "✦ ScanTag v1.1.0 • Galaxy S25 One UI"
                 }
             }
         }

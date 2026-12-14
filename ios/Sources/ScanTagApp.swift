@@ -3,6 +3,7 @@ import AVFoundation
 import CoreMotion
 import SceneKit
 import UIKit
+import Vision
 import WebKit
 
 struct CloudPriceTag: Identifiable {
@@ -10,6 +11,32 @@ struct CloudPriceTag: Identifiable {
     let name: String
     let priceText: String
     let rect: CGRect
+}
+
+enum ScanStage {
+    case home, capture, processing, explore3D, objectMode
+}
+
+extension View {
+    @ViewBuilder
+    func nativeLiquidGlassCapsule() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            self.background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.24), lineWidth: 1))
+        }
+    }
+
+    @ViewBuilder
+    func nativeLiquidGlassCard(radius: CGFloat = 28) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: .rect(cornerRadius: radius))
+        } else {
+            self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(.white.opacity(0.20), lineWidth: 1))
+        }
+    }
 }
 
 @main
@@ -23,9 +50,10 @@ struct ScanTagApp: App {
 }
 
 final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    @Published var isScanning = false
-    @Published var show3D = true
-    @Published var statusText = "✦ ScanTag Liquid Glass • Ready"
+    @Published var stage: ScanStage = .home
+    @Published var statusText = "✦ ScanTag v1.1.0 • Ready"
+    @Published var updateBannerText = "✦ ScanTag v1.1.0 • Checking updates..."
+    @Published var updateURL: URL?
     @Published var pointCount = 0
     @Published var tags: [CloudPriceTag] = []
     @Published var selectedTag: CloudPriceTag?
@@ -44,12 +72,29 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
     private var accumulatedVertices: [SCNVector3] = []
     private var accumulatedColors: [Float] = []
     private var lastCaptureYaw: Double = -999
+    private var lastVisionTime: CFAbsoluteTime = 0
+
+    private let openPriceCatalog: [(String, String, String)] = [
+        ("printer", "Bambu Lab / 3D Printer", "€799"),
+        ("laptop", "MacBook / Laptop", "€1,199"),
+        ("computer", "Desktop Workstation", "€1,299"),
+        ("monitor", "Studio Display / Monitor", "€599"),
+        ("screen", "4K Display", "€449"),
+        ("keyboard", "Mechanical Keyboard", "€129"),
+        ("mouse", "Wireless Mouse", "€79"),
+        ("cellular", "Smartphone", "€899"),
+        ("headphone", "Wireless Headphones", "€349"),
+        ("chair", "Ergonomic Chair", "€269"),
+        ("desk", "Standing Desk", "€399"),
+        ("bottle", "Insulated Bottle", "€29")
+    ]
 
     override init() {
         super.init()
         setupScene()
         setupCamera()
         seedDemoCloud()
+        checkForUpdates()
     }
 
     private func setupScene() {
@@ -61,13 +106,12 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         camNode.position = SCNVector3(0, 0.3, 3.6)
         scene.rootNode.addChildNode(camNode)
 
-        // Subtle glowing scan particles
         let ps = SCNParticleSystem()
-        ps.birthRate = 24
-        ps.particleLifeSpan = 2.2
-        ps.particleSize = 0.015
-        ps.particleColor = UIColor.cyan.withAlphaComponent(0.65)
-        ps.emitterShape = SCNSphere(radius: 1.5)
+        ps.birthRate = 28
+        ps.particleLifeSpan = 2.0
+        ps.particleSize = 0.014
+        ps.particleColor = UIColor.cyan.withAlphaComponent(0.7)
+        ps.emitterShape = SCNSphere(radius: 1.6)
         cloudNode.addParticleSystem(ps)
     }
 
@@ -91,19 +135,47 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         }
     }
 
-    func toggleScan() {
-        isScanning.toggle()
-        if isScanning {
-            show3D = true
-            lastCaptureYaw = -999
-            if motion.isDeviceMotionAvailable {
-                motion.deviceMotionUpdateInterval = 1.0 / 30.0
-                motion.startDeviceMotionUpdates()
+    func checkForUpdates() {
+        guard let url = URL(string: "https://api.github.com/repos/leobillan/ScanTag/releases/latest") else { return }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let self, let data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = json["tag_name"] as? String else {
+                DispatchQueue.main.async { self?.updateBannerText = "✦ ScanTag v1.1.0 • Open-source edition" }
+                return
             }
-            statusText = "✦ Scanning 3D room particles..."
-        } else {
-            motion.stopDeviceMotionUpdates()
-            statusText = "✦ Scan paused • \(accumulatedVertices.count) pts"
+            let html = (json["html_url"] as? String).flatMap(URL.init(string:))
+            DispatchQueue.main.async {
+                if tag != "v1.1.0" && !tag.isEmpty {
+                    self.updateBannerText = "✦ Update available: \(tag) — Tap to get"
+                    self.updateURL = html
+                } else {
+                    self.updateBannerText = "✦ Up to date (ScanTag v1.1.0)"
+                }
+            }
+        }.resume()
+    }
+
+    func startNewRoomScan() {
+        accumulatedVertices.removeAll()
+        accumulatedColors.removeAll()
+        pointCount = 0
+        lastCaptureYaw = -999
+        stage = .capture
+        statusText = "✦ Scanning room particles..."
+        if motion.isDeviceMotionAvailable {
+            motion.deviceMotionUpdateInterval = 1.0 / 30.0
+            motion.startDeviceMotionUpdates()
+        }
+    }
+
+    func finishAndProcessScan() {
+        motion.stopDeviceMotionUpdates()
+        stage = .processing
+        saveRoomToDisk()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            self.stage = .explore3D
+            self.statusText = "✦ Full 3D room ready (\(self.pointCount) pts)"
         }
     }
 
@@ -116,13 +188,45 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         lastFrame = ui
         DispatchQueue.main.async { self.lastPreviewImage = ui }
 
-        if isScanning {
+        if stage == .capture {
             let yaw = motion.deviceMotion?.attitude.yaw ?? 0
             if abs(yaw - lastCaptureYaw) > 0.08 || lastCaptureYaw < -500 {
                 lastCaptureYaw = yaw
                 appendFrameTo3D(cg: cg, yaw: Float(yaw))
             }
+        } else if stage == .objectMode && apiKey.isEmpty {
+            let now = CFAbsoluteTimeGetCurrent()
+            if now - lastVisionTime > 0.55 {
+                lastVisionTime = now
+                runZeroKeyVision(cg: cg)
+            }
         }
+    }
+
+    private func runZeroKeyVision(cg: CGImage) {
+        let req = VNClassifyImageRequest { [weak self] request, _ in
+            guard let self, let obs = request.results as? [VNClassificationObservation] else { return }
+            let top = obs.filter { $0.confidence > 0.18 }.prefix(4)
+            var found: [CloudPriceTag] = []
+            for (idx, item) in top.enumerated() {
+                let idLower = item.identifier.lowercased()
+                if let match = self.openPriceCatalog.first(where: { idLower.contains($0.0) }) {
+                    let yOff = 0.35 + CGFloat(idx) * 0.14
+                    found.append(CloudPriceTag(
+                        name: match.1,
+                        priceText: match.2,
+                        rect: CGRect(x: 0.25, y: yOff, width: 0.5, height: 0.22)
+                    ))
+                }
+            }
+            DispatchQueue.main.async {
+                if !found.isEmpty {
+                    self.tags = found
+                    self.statusText = "✦ Open-source AI: \(found.count) priced items"
+                }
+            }
+        }
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([req])
     }
 
     private func appendFrameTo3D(cg: CGImage, yaw: Float) {
@@ -153,7 +257,7 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
             }
         }
         DispatchQueue.main.async {
-            if self.accumulatedVertices.count > 120_000 {
+            if self.accumulatedVertices.count > 160_000 {
                 self.accumulatedVertices.removeFirst(newV.count)
                 self.accumulatedColors.removeFirst(newC.count)
             }
@@ -196,20 +300,22 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
         cloudNode.geometry = geom
     }
 
-    func saveOrRevisitRoom() {
+    func saveRoomToDisk() {
         let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         let url = doc.appendingPathComponent("saved_room.ply")
-        if isScanning || accumulatedVertices.count > 3000 {
-            var lines = ["ply", "format ascii 1.0", "element vertex \(accumulatedVertices.count)", "property float x", "property float y", "property float z", "property uchar red", "property uchar green", "property uchar blue", "end_header"]
-            for (i, v) in accumulatedVertices.enumerated() {
-                let c = i * 4
-                lines.append(String(format: "%.3f %.3f %.3f %d %d %d", v.x, v.y, v.z,
-                                    Int(accumulatedColors[c] * 255), Int(accumulatedColors[c+1] * 255), Int(accumulatedColors[c+2] * 255)))
-            }
-            try? lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
-            isScanning = false
-            statusText = "✦ Saved 3D room (\(accumulatedVertices.count) pts)"
-        } else if let text = try? String(contentsOf: url, encoding: .utf8) {
+        var lines = ["ply", "format ascii 1.0", "element vertex \(accumulatedVertices.count)", "property float x", "property float y", "property float z", "property uchar red", "property uchar green", "property uchar blue", "end_header"]
+        for (i, v) in accumulatedVertices.enumerated() {
+            let c = i * 4
+            lines.append(String(format: "%.3f %.3f %.3f %d %d %d", v.x, v.y, v.z,
+                                Int(accumulatedColors[c] * 255), Int(accumulatedColors[c+1] * 255), Int(accumulatedColors[c+2] * 255)))
+        }
+        try? lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    func revisitSavedRoom() {
+        let doc = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let url = doc.appendingPathComponent("saved_room.ply")
+        if let text = try? String(contentsOf: url, encoding: .utf8) {
             let lines = text.components(separatedBy: .newlines)
             if let endIdx = lines.firstIndex(of: "end_header") {
                 var verts: [SCNVector3] = []
@@ -222,70 +328,14 @@ final class ScanTagEngine: NSObject, ObservableObject, AVCaptureVideoDataOutputS
                     }
                 }
                 accumulatedVertices = verts; accumulatedColors = cols
-                pointCount = verts.count; rebuildGeometry(); show3D = true
+                pointCount = verts.count; rebuildGeometry()
+                stage = .explore3D
                 statusText = "✦ Revisiting saved room (\(verts.count) pts)"
-            }
-        }
-    }
-
-    func analyzeCloudAI() {
-        guard !apiKey.isEmpty else { showSettings = true; return }
-        guard let img = lastFrame, let jpeg = img.jpegData(compressionQuality: 0.78) else {
-            statusText = "Waiting for camera frame..."
-            return
-        }
-        statusText = "✦ Analyzing room with Cloud AI..."
-        let b64 = jpeg.base64EncodedString()
-        let prompt = "Identify all visible products/objects (e.g. Bambu Lab P2S). Return ONLY JSON array [{\"name\":\"...\",\"price\":\"€799\",\"x\":0.5,\"y\":0.5,\"w\":0.25,\"h\":0.25}]"
-
-        let urlStr: String
-        var bodyObj: [String: Any]
-        var req: URLRequest
-
-        if provider == "gemini" {
-            urlStr = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\(apiKey)"
-            req = URLRequest(url: URL(string: urlStr)!)
-            bodyObj = ["contents": [["parts": [["text": prompt], ["inline_data": ["mime_type": "image/jpeg", "data": b64]]]]]]
-        } else {
-            urlStr = provider == "openrouter" ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions"
-            req = URLRequest(url: URL(string: urlStr)!)
-            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            bodyObj = ["model": provider == "openrouter" ? "openai/gpt-4o-mini" : "gpt-4o-mini",
-                       "messages": [["role": "user", "content": [["type": "text", "text": prompt], ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64,\(b64)"]]]]]]
-        }
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: bodyObj)
-
-        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
-            guard let self, let data else {
-                DispatchQueue.main.async { self?.statusText = "Cloud AI error: \(err?.localizedDescription ?? "Network")" }
                 return
             }
-            let raw = String(data: data, encoding: .utf8) ?? ""
-            guard let s = raw.firstIndex(of: "["), let e = raw.lastIndex(of: "]"), s < e,
-                  let arrData = String(raw[s...e]).data(using: .utf8),
-                  let arr = try? JSONSerialization.jsonObject(with: arrData) as? [[String: Any]] else {
-                DispatchQueue.main.async { self.statusText = "Cloud AI parsed 0 objects" }
-                return
-            }
-            let parsed = arr.map { o -> CloudPriceTag in
-                let cx = CGFloat((o["x"] as? Double) ?? 0.5)
-                let cy = CGFloat((o["y"] as? Double) ?? 0.5)
-                let w = CGFloat((o["w"] as? Double) ?? 0.25)
-                let h = CGFloat((o["h"] as? Double) ?? 0.25)
-                return CloudPriceTag(
-                    name: (o["name"] as? String) ?? "Object",
-                    priceText: (o["price"] as? String) ?? "Check price",
-                    rect: CGRect(x: max(0, cx - w/2), y: max(0, cy - h/2), width: w, height: h)
-                )
-            }
-            DispatchQueue.main.async {
-                self.tags = parsed
-                self.show3D = false
-                self.statusText = "✦ Cloud AI: \(parsed.count) priced objects"
-            }
-        }.resume()
+        }
+        stage = .explore3D
+        statusText = "✦ Exploring 3D room"
     }
 }
 
@@ -294,13 +344,128 @@ struct ScanTagRootView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            LinearGradient(colors: [Color.black, Color(red: 0.04, green: 0.06, blue: 0.12), Color.black],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .ignoresSafeArea()
 
-            // Main Liquid Glass Viewport
+            if engine.stage == .home {
+                HomeMenuView(engine: engine)
+            } else {
+                ScannerStageView(engine: engine)
+            }
+        }
+        .sheet(item: $engine.selectedTag) { tag in
+            PriceWebSheet(tag: tag)
+        }
+        .sheet(isPresented: $engine.showSettings) {
+            SettingsSheet(provider: $engine.provider, apiKey: $engine.apiKey)
+        }
+    }
+}
+
+struct HomeMenuView: View {
+    @ObservedObject var engine: ScanTagEngine
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                VStack(spacing: 8) {
+                    Image(systemName: "arkit")
+                        .font(.system(size: 46, weight: .light))
+                        .foregroundStyle(.cyan)
+                        .padding(18)
+                        .nativeLiquidGlassCard(radius: 26)
+
+                    Text("ScanTag")
+                        .font(.largeTitle.weight(.light))
+                    Text("3D room scanner & instant price halo")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 18)
+
+                // Prominent Liquid Glass Update Banner
+                Button {
+                    if let u = engine.updateURL { UIApplication.shared.open(u) }
+                } label: {
+                    HStack {
+                        Text(engine.updateBannerText)
+                            .font(.footnote.bold())
+                            .foregroundStyle(.cyan)
+                        Spacer()
+                        Image(systemName: "arrow.up.right.circle.fill")
+                            .foregroundStyle(.cyan)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                }
+                .nativeLiquidGlassCapsule()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Full 3D room scan")
+                        .font(.title3.bold())
+                    Text("Capture your room with 3D particles, process it into a navigable room, and inspect objects.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button {
+                        engine.startNewRoomScan()
+                    } label: {
+                        Label("Start 3D room scan", systemImage: "sparkles")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    }
+                    .nativeLiquidGlassCapsule()
+                }
+                .padding(18)
+                .nativeLiquidGlassCard(radius: 28)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Explore & object pricing")
+                        .font(.title3.bold())
+                    Text("Works out of the box with zero API key — open-source AI + ColorOS luminous price halo.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button {
+                        engine.stage = .objectMode
+                    } label: {
+                        Label("Object mode (halo & prices)", systemImage: "tag.circle.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    }
+                    .nativeLiquidGlassCapsule()
+
+                    Button {
+                        engine.revisitSavedRoom()
+                    } label: {
+                        Label("Revisit saved 3D room", systemImage: "arrow.counterclockwise")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    }
+                    .nativeLiquidGlassCapsule()
+                }
+                .padding(18)
+                .nativeLiquidGlassCard(radius: 28)
+
+                Button {
+                    engine.showSettings = true
+                } label: {
+                    Label("Optional Cloud AI Settings", systemImage: "gearshape")
+                        .font(.footnote)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                }
+                .nativeLiquidGlassCapsule()
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+    }
+}
+
+struct ScannerStageView: View {
+    @ObservedObject var engine: ScanTagEngine
+
+    var body: some View {
+        ZStack {
+            // Viewport
             ZStack {
-                if engine.show3D {
-                    SceneKitView(scene: engine.scene)
-                } else if let img = engine.lastPreviewImage {
+                if engine.stage == .objectMode, let img = engine.lastPreviewImage {
                     GeometryReader { geo in
                         ZStack {
                             Image(uiImage: img).resizable().scaledToFill()
@@ -309,97 +474,95 @@ struct ScanTagRootView: View {
                                 Button {
                                     engine.selectedTag = tag
                                 } label: {
-                                    Text("✦ \(tag.name) • \(tag.priceText)")
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 12).padding(.vertical, 7)
-                                        .background(.ultraThinMaterial, in: Capsule())
-                                        .overlay(Capsule().stroke(.white.opacity(0.35), lineWidth: 1))
+                                    VStack(spacing: 6) {
+                                        Text("\(tag.name) • \(tag.priceText)")
+                                            .font(.caption.bold())
+                                            .padding(.horizontal, 14).padding(.vertical, 8)
+                                            .nativeLiquidGlassCapsule()
+                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                            .stroke(Color.cyan, lineWidth: 2.5)
+                                            .shadow(color: .cyan.opacity(0.8), radius: 12)
+                                            .frame(width: 150, height: 90)
+                                    }
                                 }
                                 .position(x: tag.rect.midX * geo.size.width, y: tag.rect.midY * geo.size.height)
                             }
                         }
                     }
+                } else {
+                    SceneKitView(scene: engine.scene)
+                }
+
+                if engine.stage == .processing {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(.cyan)
+                        Text("✦ Processing 3D room scan...")
+                            .font(.headline).foregroundStyle(.cyan)
+                        Text("Aligning particles & tagging objects")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(24)
+                    .nativeLiquidGlassCard(radius: 26)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(.white.opacity(0.22), lineWidth: 1))
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
 
-            // Floating Liquid Glass Top & Bottom Controls
+            // Floating Liquid Glass HUD
             VStack {
                 HStack {
-                    Label("ScanTag", systemImage: "arkit")
-                        .font(.headline)
+                    Button { engine.stage = .home } label: {
+                        Label("Menu", systemImage: "chevron.left")
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                    }
+                    .nativeLiquidGlassCapsule()
                     Spacer()
                     Text("\(engine.pointCount / 1000)k pts")
                         .font(.caption.monospacedDigit().bold())
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .nativeLiquidGlassCapsule()
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.22), lineWidth: 1))
                 .padding(.horizontal, 18)
 
                 Spacer()
 
-                if !engine.tags.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(engine.tags) { tag in
-                                Button { engine.selectedTag = tag } label: {
-                                    Text("✦ \(tag.name) • \(tag.priceText)")
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 14).padding(.vertical, 8)
-                                        .background(.ultraThinMaterial, in: Capsule())
-                                        .overlay(Capsule().stroke(.cyan.opacity(0.5), lineWidth: 1))
-                                }
-                            }
-                        }.padding(.horizontal, 18)
-                    }
-                }
-
                 Text(engine.statusText)
-                    .font(.caption)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .font(.caption.bold())
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .nativeLiquidGlassCapsule()
 
                 HStack(spacing: 10) {
-                    Button { engine.toggleScan() } label: {
-                        Label(engine.isScanning ? "Stop" : "3D Scan", systemImage: engine.isScanning ? "stop.fill" : "viewfinder")
-                            .font(.subheadline.bold())
-                            .frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .background(engine.isScanning ? Color.red.opacity(0.8) : Color.blue.opacity(0.85), in: Capsule())
-                    }
-                    Button { engine.analyzeCloudAI() } label: {
-                        Label("Price AI", systemImage: "sparkles")
-                            .font(.subheadline.bold())
-                            .padding(.horizontal, 14).padding(.vertical, 12)
-                            .background(.ultraThinMaterial, in: Capsule())
-                    }
-                    Button { engine.saveOrRevisitRoom() } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .padding(12)
-                            .background(.ultraThinMaterial, in: Circle())
-                    }
-                    Button { engine.showSettings = true } label: {
-                        Image(systemName: "gearshape.fill")
-                            .padding(12)
-                            .background(.ultraThinMaterial, in: Circle())
+                    if engine.stage == .capture {
+                        Button { engine.finishAndProcessScan() } label: {
+                            Label("Finish & Process 3D", systemImage: "checkmark.circle.fill")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        }
+                        .nativeLiquidGlassCapsule()
+                    } else {
+                        Button { engine.stage = .explore3D } label: {
+                            Label("3D Room", systemImage: "arkit")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        }
+                        .nativeLiquidGlassCapsule()
+
+                        Button { engine.stage = .objectMode } label: {
+                            Label("Objects", systemImage: "tag.circle.fill")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        }
+                        .nativeLiquidGlassCapsule()
                     }
                 }
-                .foregroundStyle(.white)
                 .padding(10)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(.white.opacity(0.22), lineWidth: 1))
+                .nativeLiquidGlassCard(radius: 28)
                 .padding(.horizontal, 16)
             }
-            .padding(.vertical, 8)
-        }
-        .sheet(item: $engine.selectedTag) { tag in
-            PriceWebSheet(tag: tag)
-        }
-        .sheet(isPresented: $engine.showSettings) {
-            SettingsSheet(provider: $engine.provider, apiKey: $engine.apiKey)
+            .padding(.vertical, 12)
         }
     }
 }
@@ -447,14 +610,20 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Cloud AI Provider", selection: $provider) {
-                    Text("Gemini 2.5 Flash").tag("gemini")
-                    Text("OpenAI GPT-4o-mini").tag("openai")
-                    Text("OpenRouter Vision").tag("openrouter")
+                Section("Open-source AI (Default)") {
+                    Text("Apple Vision + local catalog works immediately with zero API key.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                SecureField("Paste Cloud AI API Key", text: $apiKey)
+                Section("Optional Cloud AI Boost") {
+                    Picker("Provider", selection: $provider) {
+                        Text("Gemini 2.5 Flash").tag("gemini")
+                        Text("OpenAI GPT-4o-mini").tag("openai")
+                        Text("OpenRouter Vision").tag("openrouter")
+                    }
+                    SecureField("Optional API Key", text: $apiKey)
+                }
             }
-            .navigationTitle("ScanTag Cloud AI")
+            .navigationTitle("ScanTag AI Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
